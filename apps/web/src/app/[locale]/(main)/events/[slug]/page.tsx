@@ -285,12 +285,17 @@ async function SignUpQuotas({ event }: { event: UserEventResponse }) {
           <li key={quota.id ?? quota.type} className="contents">
             {quota.type === SignupStatus.IN_QUEUE ? (
               <span>
-                {t("In queue: {queueCount} ({confirmedCount} confirmed)", {
-                  queueCount: String(quota.signupCount),
-                  confirmedCount: String(
-                    quota.signups.filter((s) => s.confirmed).length,
-                  ),
-                })}
+                {/* The confirmed count only matters when some aren't */}
+                {quota.signups.every((s) => s.confirmed)
+                  ? t("In queue: {queueCount}", {
+                      queueCount: String(quota.signupCount),
+                    })
+                  : t("In queue: {queueCount} ({confirmedCount} confirmed)", {
+                      queueCount: String(quota.signupCount),
+                      confirmedCount: String(
+                        quota.signups.filter((s) => s.confirmed).length,
+                      ),
+                    })}
               </span>
             ) : (
               <>
@@ -308,20 +313,20 @@ async function SignUpQuotas({ event }: { event: UserEventResponse }) {
                       : quota.signupCount}
                   </span>
                 </div>
-                {/* A quota with no places is full, and 0 isn't a valid maximum */}
-                {typeof quota.size === "number" && quota.size > 0 ? (
+                {/* An unlimited quota has nothing to fill, so it shows only
+                    the count. A quota with no places is full, and 0 isn't a
+                    valid maximum. */}
+                {typeof quota.size === "number" ? (
                   <Progress
                     aria-labelledby={`quota-${quota.id ?? quota.type}`}
-                    max={quota.size}
-                    value={Math.min(quota.signupCount, quota.size)}
+                    max={Math.max(quota.size, 1)}
+                    value={
+                      quota.size > 0
+                        ? Math.min(quota.signupCount, quota.size)
+                        : 1
+                    }
                   />
-                ) : (
-                  <Progress
-                    // No cap, so the full bar says nothing the count doesn't
-                    aria-hidden="true"
-                    value={100}
-                  />
-                )}
+                ) : null}
               </>
             )}
           </li>

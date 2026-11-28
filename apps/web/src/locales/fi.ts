@@ -240,6 +240,7 @@ const fi = {
     Name: "Nimi",
     Quota: "Kiintiö",
     "Signup time": "Ilmoittautumisaika",
+    "In queue: {queueCount}": "Jonossa {queueCount}",
     "In queue: {queueCount} ({confirmedCount} confirmed)":
       "Jonossa {queueCount} ({confirmedCount} vahvistettu)",
     status: {
