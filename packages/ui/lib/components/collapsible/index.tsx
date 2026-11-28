@@ -27,7 +27,9 @@ const Collapsible = React.forwardRef<HTMLDetailsElement, CollapsibleProps>(
         onOpenChange || onToggle
           ? (event) => {
               onToggle?.(event);
-              onOpenChange?.(event.currentTarget.open);
+              // React passes a nested <details> toggling up here too
+              if (event.target === event.currentTarget)
+                onOpenChange?.(event.currentTarget.open);
             }
           : undefined
       }

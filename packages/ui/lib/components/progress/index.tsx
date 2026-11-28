@@ -7,13 +7,13 @@ interface ProgressProps extends Omit<
 > {
   /** Leave out for an indeterminate bar, which is drawn empty */
   value?: number | null;
-  /** Must be above 0; like the browser, anything else counts as 1 */
+  /** A finite number above 0; like the browser, anything else counts as 1 */
   max?: number;
 }
 
 const Progress = React.forwardRef<HTMLProgressElement, ProgressProps>(
   ({ className, value, max = 100, ...props }, ref) => {
-    const validMax = max > 0 ? max : 1;
+    const validMax = Number.isFinite(max) && max > 0 ? max : 1;
     return (
       <progress
         className={cn(
