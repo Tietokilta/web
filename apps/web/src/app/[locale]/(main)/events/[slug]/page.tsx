@@ -294,30 +294,31 @@ async function SignUpQuotas({ event }: { event: UserEventResponse }) {
               </span>
             ) : (
               <>
-                <span>
-                  {quota.type === SignupStatus.IN_OPEN_QUOTA
-                    ? t("Open quota")
-                    : quota.title}
-                </span>
+                {/* The count sits beside the title rather than on the bar,
+                    where the edge of the fill could cut through it */}
+                <div className="flex items-baseline justify-between gap-2">
+                  <span id={`quota-${quota.id ?? quota.type}`}>
+                    {quota.type === SignupStatus.IN_OPEN_QUOTA
+                      ? t("Open quota")
+                      : quota.title}
+                  </span>
+                  <span className="text-sm tabular-nums">
+                    {typeof quota.size === "number"
+                      ? `${String(Math.min(quota.signupCount, quota.size))} / ${String(quota.size)}`
+                      : quota.signupCount}
+                  </span>
+                </div>
                 {typeof quota.size === "number" ? (
-                  <div className="relative">
-                    <Progress
-                      value={Math.min(
-                        (quota.signupCount / quota.size) * 100,
-                        100,
-                      )}
-                    />
-                    <span className="absolute bottom-1/2 left-0 w-full translate-y-1/2 text-center text-sm">
-                      {Math.min(quota.signupCount, quota.size)} / {quota.size}
-                    </span>
-                  </div>
+                  <Progress
+                    aria-labelledby={`quota-${quota.id ?? quota.type}`}
+                    max={quota.size}
+                    value={Math.min(quota.signupCount, quota.size)}
+                  />
                 ) : (
-                  <div className="relative">
-                    <Progress value={100} />
-                    <span className="absolute bottom-1/2 left-0 w-full translate-y-1/2 text-center text-sm">
-                      {quota.signupCount}
-                    </span>
-                  </div>
+                  <Progress
+                    aria-labelledby={`quota-${quota.id ?? quota.type}`}
+                    value={100}
+                  />
                 )}
               </>
             )}
