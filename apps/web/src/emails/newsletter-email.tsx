@@ -19,7 +19,7 @@ export function NewsletterEmail({
   PUBLIC_FRONTEND_URL,
 }: NewsletterEmailProps): React.ReactElement {
   return (
-    <Html>
+    <Html lang={finnishNewsletter ? "fi" : "en"}>
       <Head>
         <Font
           fontFamily="Inter"
