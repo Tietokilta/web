@@ -18,12 +18,8 @@ export function NewsletterEmail({
   PUBLIC_LEGACY_URL,
   PUBLIC_FRONTEND_URL,
 }: NewsletterEmailProps): React.ReactElement {
-  // Each section carries its own lang; the document's is the first one's,
-  // since <Html> would otherwise default to "en".
-  const lang = finnishNewsletter ? "fi" : "en";
-
   return (
-    <Html lang={lang}>
+    <Html>
       <Head>
         <Font
           fontFamily="Inter"

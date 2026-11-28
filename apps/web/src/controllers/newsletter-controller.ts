@@ -1,4 +1,4 @@
-import { NotFound, type PayloadHandler } from "payload";
+import { type PayloadHandler } from "payload";
 import { render } from "react-email";
 import { type Node } from "@lexical-types";
 import { type WeeklyNewsletter } from "@payload-types";
@@ -80,65 +80,38 @@ export const getEmailController: PayloadHandler = async (req) => {
       );
     }
 
-    // Without ?locale the email has both languages; with ?locale=fi or
-    // ?locale=en it has only that one, to match the per-language mailing lists.
+    // Without ?locale the email has both languages; ?locale=fi or ?locale=en
+    // gives only that one, for the per-language mailing lists.
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- query may be undefined, payload types are scuffed
-    const requestedLocale = req.query?.locale;
-    if (
-      requestedLocale !== undefined &&
-      requestedLocale !== "fi" &&
-      requestedLocale !== "en"
-    ) {
+    const locale = req.query?.locale;
+    if (locale !== undefined && locale !== "fi" && locale !== "en") {
       return Response.json(
         { error: "locale must be fi or en" },
         { status: 400 },
       );
     }
-    const includeFinnish = requestedLocale !== "en";
-    const includeEnglish = requestedLocale !== "fi";
 
-    // draft: false: the published version, even when unpublished changes have
-    // been saved on top of it (those live only in the versions collection).
-    const englishNewsletter = includeEnglish
-      ? await req.payload.findByID({
-          collection: "weekly-newsletters",
-          id: newsletterId,
-          depth: 2,
-          locale: "en",
-          draft: false,
-        })
-      : undefined;
+    // Without draft: true this is the published version, even when unpublished
+    // changes have been saved on top of it.
+    const findPublished = (newsletterLocale: "fi" | "en") =>
+      req.payload.findByID({
+        collection: "weekly-newsletters",
+        id: newsletterId,
+        depth: 2,
+        locale: newsletterLocale,
+      });
+    const englishNewsletter =
+      locale === "fi" ? undefined : await findPublished("en");
+    const finnishNewsletter =
+      locale === "en" ? undefined : await findPublished("fi");
 
-    const finnishNewsletter = includeFinnish
-      ? await req.payload.findByID({
-          collection: "weekly-newsletters",
-          id: newsletterId,
-          depth: 2,
-          locale: "fi",
-          draft: false,
-        })
-      : undefined;
-
-    // A newsletter that has never been published has only its draft in the
-    // main collection. _status isn't localized, so either language tells.
+    // A newsletter that was never published has only its draft to return.
     if ((finnishNewsletter ?? englishNewsletter)?._status !== "published") {
       return Response.json(
-        {
-          error:
-            "The newsletter hasn't been published yet. Publish it, then download.",
-        },
+        { error: "The newsletter hasn't been published yet." },
         { status: 409 },
       );
     }
-
-    // Let the editor know the file leaves out changes they can see on screen.
-    const latest = await req.payload.findByID({
-      collection: "weekly-newsletters",
-      id: newsletterId,
-      depth: 0,
-      draft: true,
-    });
-    const hasUnpublishedChanges = latest._status !== "published";
 
     const { PUBLIC_LEGACY_URL, PUBLIC_FRONTEND_URL } = env;
 
@@ -151,29 +124,15 @@ export const getEmailController: PayloadHandler = async (req) => {
         PUBLIC_FRONTEND_URL: PUBLIC_FRONTEND_URL ?? "",
       }),
     );
-
-    const filename = `${[finnishNewsletter?.title, englishNewsletter?.title]
-      .filter(Boolean)
-      .join(" - ")
-      // "viikkotiedote 16/2025": a slash isn't allowed in a file name.
-      .replaceAll("/", "-")}.html`;
-    // Titles hold ä/ö, which header values can't carry raw: give an ASCII
-    // fallback and the real name in RFC 5987 form.
-    const asciiFilename = filename.replace(/[^\x20-\x7e]|["\\]/g, "_");
-
     // Return the result to the client
     return new Response(html, {
       status: 200,
       headers: {
-        "Content-Type": "text/html; charset=utf-8",
-        "Content-Disposition": `attachment; filename="${asciiFilename}"; filename*=UTF-8''${encodeURIComponent(filename)}`,
-        "X-Unpublished-Changes": hasUnpublishedChanges ? "true" : "false",
+        "Content-Type": "text/html",
+        "Content-Disposition": `attachment; filename="${[finnishNewsletter?.title, englishNewsletter?.title].filter(Boolean).join("/")}.html"`,
       },
     });
   } catch (error) {
-    if (error instanceof NotFound) {
-      return Response.json({ error: "Newsletter not found" }, { status: 404 });
-    }
     if (error instanceof Error) {
       return Response.json({ error: error.message }, { status: 500 });
     }
