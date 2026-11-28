@@ -240,6 +240,7 @@ const en = {
     Name: "Name",
     Quota: "Quota",
     "Signup time": "Sign up time",
+    "In queue: {queueCount}": "{queueCount} in the queue",
     "In queue: {queueCount} ({confirmedCount} confirmed)":
       "{queueCount} in the queue ({confirmedCount} confirmed)",
     status: {

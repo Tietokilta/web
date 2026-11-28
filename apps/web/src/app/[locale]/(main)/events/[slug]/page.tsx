@@ -285,40 +285,48 @@ async function SignUpQuotas({ event }: { event: UserEventResponse }) {
           <li key={quota.id ?? quota.type} className="contents">
             {quota.type === SignupStatus.IN_QUEUE ? (
               <span>
-                {t("In queue: {queueCount} ({confirmedCount} confirmed)", {
-                  queueCount: String(quota.signupCount),
-                  confirmedCount: String(
-                    quota.signups.filter((s) => s.confirmed).length,
-                  ),
-                })}
+                {/* The confirmed count only matters when some aren't */}
+                {quota.signups.every((s) => s.confirmed)
+                  ? t("In queue: {queueCount}", {
+                      queueCount: String(quota.signupCount),
+                    })
+                  : t("In queue: {queueCount} ({confirmedCount} confirmed)", {
+                      queueCount: String(quota.signupCount),
+                      confirmedCount: String(
+                        quota.signups.filter((s) => s.confirmed).length,
+                      ),
+                    })}
               </span>
             ) : (
               <>
-                <span>
-                  {quota.type === SignupStatus.IN_OPEN_QUOTA
-                    ? t("Open quota")
-                    : quota.title}
-                </span>
+                {/* The count sits beside the title rather than on the bar,
+                    where the edge of the fill could cut through it */}
+                <div className="flex items-baseline justify-between gap-2">
+                  <span id={`quota-${quota.id ?? quota.type}`}>
+                    {quota.type === SignupStatus.IN_OPEN_QUOTA
+                      ? t("Open quota")
+                      : quota.title}
+                  </span>
+                  <span className="text-sm tabular-nums">
+                    {typeof quota.size === "number"
+                      ? `${String(Math.min(quota.signupCount, quota.size))} / ${String(quota.size)}`
+                      : quota.signupCount}
+                  </span>
+                </div>
+                {/* An unlimited quota has nothing to fill, so it shows only
+                    the count. A quota with no places is full, and 0 isn't a
+                    valid maximum. */}
                 {typeof quota.size === "number" ? (
-                  <div className="relative">
-                    <Progress
-                      value={Math.min(
-                        (quota.signupCount / quota.size) * 100,
-                        100,
-                      )}
-                    />
-                    <span className="absolute bottom-1/2 left-0 w-full translate-y-1/2 text-center text-sm">
-                      {Math.min(quota.signupCount, quota.size)} / {quota.size}
-                    </span>
-                  </div>
-                ) : (
-                  <div className="relative">
-                    <Progress value={100} />
-                    <span className="absolute bottom-1/2 left-0 w-full translate-y-1/2 text-center text-sm">
-                      {quota.signupCount}
-                    </span>
-                  </div>
-                )}
+                  <Progress
+                    aria-labelledby={`quota-${quota.id ?? quota.type}`}
+                    max={Math.max(quota.size, 1)}
+                    value={
+                      quota.size > 0
+                        ? Math.min(quota.signupCount, quota.size)
+                        : 1
+                    }
+                  />
+                ) : null}
               </>
             )}
           </li>

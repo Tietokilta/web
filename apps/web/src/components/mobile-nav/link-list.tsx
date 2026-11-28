@@ -39,16 +39,16 @@ function NavigationLink({
   }
 
   return (
-    <Collapsible>
-      <CollapsibleTrigger className="group flex cursor-pointer items-center gap-2">
+    <Collapsible className="group">
+      <CollapsibleTrigger className="flex items-center gap-2">
         <span>{(pageOrTopic.topicConfig?.topic as Topic).title}</span>
         <ChevronDownIcon
           aria-hidden="true"
-          className="block size-6 group-data-[state=open]:hidden"
+          className="block size-6 group-open:hidden"
         />
         <ChevronUpIcon
           aria-hidden="true"
-          className="hidden size-6 group-data-[state=open]:block"
+          className="hidden size-6 group-open:block"
         />
       </CollapsibleTrigger>
       <CollapsibleContent className="space-y-3 p-3 text-base">
