@@ -119,6 +119,19 @@ export const getEmailController: PayloadHandler = async (req) => {
         })
       : undefined;
 
+    // Like sending, hand out only what has been published, so the HTML pasted
+    // into a mailing list never carries half-finished edits. _status isn't
+    // localized, so either language's copy tells.
+    if ((finnishNewsletter ?? englishNewsletter)?._status !== "published") {
+      return Response.json(
+        {
+          error:
+            "The newsletter has unpublished changes. Publish it, then download.",
+        },
+        { status: 409 },
+      );
+    }
+
     const { PUBLIC_LEGACY_URL, PUBLIC_FRONTEND_URL } = env;
 
     // Render the HTML content
