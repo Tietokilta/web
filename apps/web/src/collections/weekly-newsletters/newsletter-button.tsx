@@ -39,7 +39,7 @@ const downloadHtml = async (
 ): Promise<Status> => {
   try {
     // A plain <a download> can't tell why the server refused (e.g. the
-    // newsletter isn't published), so fetch it and save the file ourselves.
+    // newsletter was never published), so fetch it and save the file ourselves.
     const response = await fetch(
       `/api/weekly-newsletters/mail/${newsletterId}${locale ? `?locale=${locale}` : ""}`,
       { credentials: "include" },
@@ -62,7 +62,13 @@ const downloadHtml = async (
     setTimeout(() => {
       URL.revokeObjectURL(url);
     }, 10_000);
-    return { kind: "ok", text: `Downloaded ${filename}.` };
+    return {
+      kind: "ok",
+      text:
+        response.headers.get("X-Unpublished-Changes") === "true"
+          ? `Downloaded ${filename}. It is the published version: unpublished changes are not in it.`
+          : `Downloaded ${filename}.`,
+    };
   } catch (error) {
     return {
       kind: "error",
@@ -92,9 +98,9 @@ const copyTelegramMessage = async (
 };
 
 const downloads = [
-  { locale: undefined, label: "Download HTML (FI + EN)" },
-  { locale: "fi", label: "Download Finnish HTML" },
-  { locale: "en", label: "Download English HTML" },
+  { locale: undefined, label: "Download published HTML (FI + EN)" },
+  { locale: "fi", label: "Download published Finnish HTML" },
+  { locale: "en", label: "Download published English HTML" },
 ] as const;
 
 export function NewsletterButton(): React.ReactElement {

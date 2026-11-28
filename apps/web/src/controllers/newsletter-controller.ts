@@ -97,15 +97,15 @@ export const getEmailController: PayloadHandler = async (req) => {
     const includeFinnish = requestedLocale !== "en";
     const includeEnglish = requestedLocale !== "fi";
 
-    // draft: download the latest saved version, which is what the editor shows,
-    // not the last published one (which may be stale, or missing entirely).
+    // draft: false: the published version, even when unpublished changes have
+    // been saved on top of it (those live only in the versions collection).
     const englishNewsletter = includeEnglish
       ? await req.payload.findByID({
           collection: "weekly-newsletters",
           id: newsletterId,
           depth: 2,
           locale: "en",
-          draft: true,
+          draft: false,
         })
       : undefined;
 
@@ -115,22 +115,30 @@ export const getEmailController: PayloadHandler = async (req) => {
           id: newsletterId,
           depth: 2,
           locale: "fi",
-          draft: true,
+          draft: false,
         })
       : undefined;
 
-    // Like sending, hand out only what has been published, so the HTML pasted
-    // into a mailing list never carries half-finished edits. _status isn't
-    // localized, so either language's copy tells.
+    // A newsletter that has never been published has only its draft in the
+    // main collection. _status isn't localized, so either language tells.
     if ((finnishNewsletter ?? englishNewsletter)?._status !== "published") {
       return Response.json(
         {
           error:
-            "The newsletter has unpublished changes. Publish it, then download.",
+            "The newsletter hasn't been published yet. Publish it, then download.",
         },
         { status: 409 },
       );
     }
+
+    // Let the editor know the file leaves out changes they can see on screen.
+    const latest = await req.payload.findByID({
+      collection: "weekly-newsletters",
+      id: newsletterId,
+      depth: 0,
+      draft: true,
+    });
+    const hasUnpublishedChanges = latest._status !== "published";
 
     const { PUBLIC_LEGACY_URL, PUBLIC_FRONTEND_URL } = env;
 
@@ -159,6 +167,7 @@ export const getEmailController: PayloadHandler = async (req) => {
       headers: {
         "Content-Type": "text/html; charset=utf-8",
         "Content-Disposition": `attachment; filename="${asciiFilename}"; filename*=UTF-8''${encodeURIComponent(filename)}`,
+        "X-Unpublished-Changes": hasUnpublishedChanges ? "true" : "false",
       },
     });
   } catch (error) {
