@@ -109,7 +109,7 @@ export default function Example() {
 | **Collapsible**    | Native `<details>`; trigger is its `<summary>` | `Collapsible`, `CollapsibleTrigger`, `CollapsibleContent`                                                                                                                                 |
 | **NavigationMenu** | Accessible navigation menu                     | `NavigationMenu`, `NavigationMenuList`, `NavigationMenuItem`, `NavigationMenuTrigger`, `NavigationMenuContent`, `NavigationMenuLink`, `NavigationMenuViewport`, `NavigationMenuIndicator` |
 | **Separator**      | Visual divider                                 | `orientation`: horizontal, vertical                                                                                                                                                       |
-| **Progress**       | Native `<progress>`                            | `value` (leave out for indeterminate), `max`: default 100                                                                                                                                 |
+| **Progress**       | Native `<progress>`                            | `value` (leave out for indeterminate, drawn empty), `max`: default 100                                                                                                                    |
 
 ### Icons
 

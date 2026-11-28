@@ -1,7 +1,12 @@
 import * as React from "react";
 import { cn } from "../../utils";
 
-interface CollapsibleProps extends React.DetailsHTMLAttributes<HTMLDetailsElement> {
+interface CollapsibleProps extends Omit<
+  React.DetailsHTMLAttributes<HTMLDetailsElement>,
+  "open"
+> {
+  /** Whether it starts open. After that the browser owns the open state. */
+  defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
 }
 
@@ -9,10 +14,14 @@ interface CollapsibleProps extends React.DetailsHTMLAttributes<HTMLDetailsElemen
  * A native <details> element, so it opens and closes without JavaScript and
  * works in server components. Style the open state with `group-open:` on a
  * `group` Collapsible, or `open:` on the Collapsible itself.
+ *
+ * It can't be controlled: the browser toggles <details> itself, so an `open`
+ * prop would fall out of sync. Use `onOpenChange` to follow the state.
  */
 const Collapsible = React.forwardRef<HTMLDetailsElement, CollapsibleProps>(
-  ({ onOpenChange, onToggle, ...props }, ref) => (
+  ({ defaultOpen, onOpenChange, onToggle, ...props }, ref) => (
     <details
+      open={defaultOpen}
       // Only with a listener, as server components can't pass event handlers
       onToggle={
         onOpenChange || onToggle

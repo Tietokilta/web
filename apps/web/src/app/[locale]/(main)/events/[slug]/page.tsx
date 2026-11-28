@@ -308,7 +308,8 @@ async function SignUpQuotas({ event }: { event: UserEventResponse }) {
                       : quota.signupCount}
                   </span>
                 </div>
-                {typeof quota.size === "number" ? (
+                {/* A quota with no places is full, and 0 isn't a valid maximum */}
+                {typeof quota.size === "number" && quota.size > 0 ? (
                   <Progress
                     aria-labelledby={`quota-${quota.id ?? quota.type}`}
                     max={quota.size}
@@ -316,7 +317,8 @@ async function SignUpQuotas({ event }: { event: UserEventResponse }) {
                   />
                 ) : (
                   <Progress
-                    aria-labelledby={`quota-${quota.id ?? quota.type}`}
+                    // No cap, so the full bar says nothing the count doesn't
+                    aria-hidden="true"
                     value={100}
                   />
                 )}

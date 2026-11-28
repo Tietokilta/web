@@ -1,7 +1,11 @@
 import * as React from "react";
 import { cn } from "../../utils";
 
-interface SeparatorProps extends React.HTMLAttributes<HTMLElement> {
+// A horizontal separator is a void <hr>, so it takes no children
+interface SeparatorProps extends Omit<
+  React.HTMLAttributes<HTMLElement>,
+  "children" | "dangerouslySetInnerHTML"
+> {
   orientation?: "horizontal" | "vertical";
   /** A purely visual line, hidden from screen readers */
   decorative?: boolean;
