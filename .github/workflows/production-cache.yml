@@ -2,7 +2,7 @@ name: Production cache checks
 on:
   # After each deploy, and by hand after Cloudflare changes in Tietokilta/infra
   workflow_run:
-    workflows: [CI]
+    workflows: [Release]
     types: [completed]
     branches: [main]
   workflow_dispatch:
@@ -21,7 +21,15 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version-file: package.json
-          cache: "pnpm"
+      - name: Get pnpm store path
+        id: pnpm-store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      # checks.yml saves this key on the default branch, so only restore it
+      - name: Restore pnpm store
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-store-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
       - name: Get installed Playwright version
@@ -29,8 +37,8 @@ jobs:
         run: |
           VERSION=$(pnpm --filter e2e exec playwright --version)
           echo "version=${VERSION#Version }" >> "$GITHUB_OUTPUT"
-      - name: Cache Playwright browsers
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      - name: Restore Playwright browsers
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         id: playwright-cache
         with:
           path: ~/.cache/ms-playwright
@@ -39,5 +47,12 @@ jobs:
         if: steps.playwright-cache.outputs.cache-hit != 'true'
         # The runner image already has the system libraries Chromium and Firefox need
         run: pnpm --filter e2e exec playwright install --only-shell chromium firefox
+      # Only the default branch saves caches; see checks.yml
+      - name: Save Playwright browsers
+        if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && steps.playwright-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ steps.playwright-cache.outputs.cache-primary-key }}
       - name: Check tietokilta.fi
         run: pnpm --filter e2e test:production

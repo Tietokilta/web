@@ -113,7 +113,7 @@
       "automerge": false
     },
     {
-      "description": "One weekly PR for GitHub Actions; build.yml publishes and deploys, so review it",
+      "description": "One weekly PR for GitHub Actions; release.yml publishes and deploys, so review it",
       "matchManagers": ["github-actions"],
       "groupName": "GitHub Actions",
       "automerge": false
