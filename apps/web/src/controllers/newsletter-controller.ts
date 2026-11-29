@@ -80,21 +80,38 @@ export const getEmailController: PayloadHandler = async (req) => {
       );
     }
 
-    // Fetch the English version of the newsletter
-    const englishNewsletter = (await req.payload.findByID({
-      collection: "weekly-newsletters",
-      id: newsletterId,
-      depth: 2,
-      locale: "en",
-    })) as unknown as WeeklyNewsletter;
+    // Without ?locale the email has both languages; ?locale=fi or ?locale=en
+    // gives only that one, for the per-language mailing lists.
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- query may be undefined, payload types are scuffed
+    const locale = req.query?.locale;
+    if (locale !== undefined && locale !== "fi" && locale !== "en") {
+      return Response.json(
+        { error: "locale must be fi or en" },
+        { status: 400 },
+      );
+    }
 
-    // Fetch the Finnish version of the newsletter
-    const finnishNewsletter = (await req.payload.findByID({
-      collection: "weekly-newsletters",
-      id: newsletterId,
-      depth: 2,
-      locale: "fi",
-    })) as unknown as WeeklyNewsletter;
+    // Without draft: true this is the published version, even when unpublished
+    // changes have been saved on top of it.
+    const findPublished = (newsletterLocale: "fi" | "en") =>
+      req.payload.findByID({
+        collection: "weekly-newsletters",
+        id: newsletterId,
+        depth: 2,
+        locale: newsletterLocale,
+      });
+    const englishNewsletter =
+      locale === "fi" ? undefined : await findPublished("en");
+    const finnishNewsletter =
+      locale === "en" ? undefined : await findPublished("fi");
+
+    // A newsletter that was never published has only its draft to return.
+    if ((finnishNewsletter ?? englishNewsletter)?._status !== "published") {
+      return Response.json(
+        { error: "The newsletter hasn't been published yet." },
+        { status: 409 },
+      );
+    }
 
     const { PUBLIC_LEGACY_URL, PUBLIC_FRONTEND_URL } = env;
 
@@ -112,7 +129,7 @@ export const getEmailController: PayloadHandler = async (req) => {
       status: 200,
       headers: {
         "Content-Type": "text/html",
-        "Content-Disposition": `attachment; filename=${finnishNewsletter.title}/${englishNewsletter.title}.html`,
+        "Content-Disposition": `attachment; filename="${[finnishNewsletter?.title, englishNewsletter?.title].filter(Boolean).join("/")}.html"`,
       },
     });
   } catch (error) {

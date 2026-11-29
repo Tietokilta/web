@@ -23,8 +23,42 @@ const copyTelegramMessage = async (
   void navigator.clipboard.writeText(textToCopy.message);
 };
 
+/** Saves the published newsletter as HTML; returns why it failed, if it did. */
+const downloadHtml = async (
+  newsletterId: string,
+  locale: "fi" | "en" | undefined,
+): Promise<string | null> => {
+  const response = await fetch(
+    `/api/weekly-newsletters/mail/${newsletterId}${locale ? `?locale=${locale}` : ""}`,
+  );
+  if (!response.ok) {
+    const body = (await response.json().catch(() => ({}))) as {
+      error?: string;
+    };
+    return body.error ?? response.statusText;
+  }
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(await response.blob());
+  link.download =
+    /filename="([^"]*)"/.exec(
+      response.headers.get("Content-Disposition") ?? "",
+    )?.[1] ?? "newsletter.html";
+  link.click();
+  setTimeout(() => {
+    URL.revokeObjectURL(link.href);
+  }, 1000);
+  return null;
+};
+
+const downloads = [
+  { locale: undefined, label: "Download published HTML (FI + EN)" },
+  { locale: "fi", label: "Download published Finnish HTML" },
+  { locale: "en", label: "Download published English HTML" },
+] as const;
+
 export function NewsletterButton(): React.ReactElement {
   const { id: newsletterId } = useDocumentInfo();
+  const [downloadError, setDownloadError] = React.useState<string | null>(null);
 
   if (!newsletterId) {
     return <div>Loading...</div>;
@@ -85,20 +119,26 @@ export function NewsletterButton(): React.ReactElement {
       >
         Send email
       </button>
-      <a
-        href={`/api/weekly-newsletters/mail/${newsletterId}`}
-        style={buttonStyle}
-        onMouseOver={(e) =>
-          ((e.target as HTMLElement).style.backgroundColor =
-            buttonHoverStyle.backgroundColor)
-        }
-        onMouseOut={(e) =>
-          ((e.target as HTMLElement).style.backgroundColor =
-            buttonStyle.backgroundColor)
-        }
-      >
-        Download HTML
-      </a>
+      {downloads.map(({ locale, label }) => (
+        <button
+          key={label}
+          style={buttonStyle}
+          onMouseOver={(e) =>
+            ((e.target as HTMLElement).style.backgroundColor =
+              buttonHoverStyle.backgroundColor)
+          }
+          onMouseOut={(e) =>
+            ((e.target as HTMLElement).style.backgroundColor =
+              buttonStyle.backgroundColor)
+          }
+          onClick={() => {
+            setDownloadError(null);
+            void downloadHtml(newsletterId, locale).then(setDownloadError);
+          }}
+        >
+          {label}
+        </button>
+      ))}
       <button
         style={buttonStyle}
         onMouseOver={(e) =>
@@ -127,6 +167,11 @@ export function NewsletterButton(): React.ReactElement {
       >
         Copy english tg
       </button>
+      {downloadError ? (
+        <p role="alert" style={{ gridColumn: "1 / -1", color: "#b00020" }}>
+          Download failed: {downloadError}
+        </p>
+      ) : null}
     </div>
   );
 }
