@@ -10,8 +10,9 @@ on:
   release:
     types: [published]
 
-# Runs queue instead of cancelling each other, so a newer push never stops a
-# deploy or publish halfway.
+# Runs for the same ref queue instead of cancelling each other, so a newer
+# push never stops a deploy or publish halfway. The deploy job also has its
+# own group shared by every ref; see there.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
@@ -36,7 +37,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      packages: write
       # npm trusted publishing and provenance use OIDC
       id-token: write
     steps:
@@ -104,6 +104,15 @@ jobs:
     name: Deploy to Azure
     runs-on: ubuntu-latest
     needs: publish-docker
+    # A push to main and a published release, or two releases, run under
+    # different refs but deploy to the same app. One shared group makes them
+    # deploy one at a time, so one run cannot replace the image another run is
+    # waiting to see served. This is on the job rather than the workflow:
+    # GitHub keeps only the newest pending run in a group, and a workflow-level
+    # group would drop a waiting release's npm publish and version tags.
+    concurrency:
+      group: deploy-tikweb-web-prod
+      cancel-in-progress: false
     permissions:
       contents: read
       # Azure login uses OIDC
