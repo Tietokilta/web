@@ -1,6 +1,6 @@
 # Tietokilta Website
 
-[![CI](https://github.com/Tietokilta/web/actions/workflows/build.yml/badge.svg)](https://github.com/Tietokilta/web/actions/workflows/build.yml)
+[![Release](https://github.com/Tietokilta/web/actions/workflows/release.yml/badge.svg)](https://github.com/Tietokilta/web/actions/workflows/release.yml)
 
 Monorepo containing apps and packages used for the Tietokilta website.
 
