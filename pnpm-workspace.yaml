@@ -45,3 +45,6 @@ permissions:
 minimumReleaseAgeExclude:
   # Renovate security update: next@16.4.5
   - next@16.4.5
+  # The guild's own package, published from Tietokilta/pakuvaraus less than a
+  # day before the website started to use it
+  - "@tietokilta/pakuvaraus-client@0.2.0"

@@ -86606,5 +86606,133 @@
 			"$oid": "6548f0f4d7febb86e2235b89"
 		}
 	}
+},
+{
+	"_id": {
+		"$oid": "692b5e1a7c3d4f2a9b6e0c11"
+	},
+	"type": "standard",
+	"tableOfContents": "none",
+	"hidden": false,
+	"_status": "published",
+	"createdAt": {
+		"$date": "2026-11-29T21:00:00.000Z"
+	},
+	"updatedAt": {
+		"$date": "2026-11-29T21:00:00.000Z"
+	},
+	"__v": 0,
+	"content": {
+		"fi": {
+			"root": {
+				"children": [
+					{
+						"children": [
+							{
+								"detail": 0,
+								"format": 0,
+								"mode": "normal",
+								"style": "",
+								"text": "Katso kalenterista, milloin paku on vapaana, ja lähetä varauspyyntö. Pakuvastaava käsittelee pyynnön, ja saat sähköpostiisi linkin, jolla voit katsoa varauksen tilan ja perua sen.",
+								"type": "text",
+								"version": 1
+							}
+						],
+						"direction": "ltr",
+						"format": "",
+						"indent": 0,
+						"type": "paragraph",
+						"version": 1
+					},
+					{
+						"format": "",
+						"type": "block",
+						"version": 2,
+						"fields": {
+							"id": "692b5e1a7c3d4f2a9b6e0c12",
+							"blockName": "Pakuvaraus",
+							"blockType": "van-reservation"
+						}
+					},
+					{
+						"children": [],
+						"direction": "ltr",
+						"format": "",
+						"indent": 0,
+						"type": "paragraph",
+						"version": 1
+					}
+				],
+				"direction": "ltr",
+				"format": "",
+				"indent": 0,
+				"type": "root",
+				"version": 1
+			}
+		},
+		"en": {
+			"root": {
+				"children": [
+					{
+						"children": [
+							{
+								"detail": 0,
+								"format": 0,
+								"mode": "normal",
+								"style": "",
+								"text": "Check the calendar to see when the van is free and send a reservation request. The van manager handles the request, and you get a link by email for checking the reservation's status and cancelling it.",
+								"type": "text",
+								"version": 1
+							}
+						],
+						"direction": "ltr",
+						"format": "",
+						"indent": 0,
+						"type": "paragraph",
+						"version": 1
+					},
+					{
+						"format": "",
+						"type": "block",
+						"version": 2,
+						"fields": {
+							"id": "692b5e1a7c3d4f2a9b6e0c13",
+							"blockName": "Van reservation",
+							"blockType": "van-reservation"
+						}
+					},
+					{
+						"children": [],
+						"direction": "ltr",
+						"format": "",
+						"indent": 0,
+						"type": "paragraph",
+						"version": 1
+					}
+				],
+				"direction": "ltr",
+				"format": "",
+				"indent": 0,
+				"type": "root",
+				"version": 1
+			}
+		}
+	},
+	"description": {
+		"fi": "Varaa Tietokillan paku omaan tai killan käyttöön.",
+		"en": "Reserve Tietokilta's van for your own or the guild's use."
+	},
+	"path": {
+		"fi": "/fi/pakuvaraus",
+		"en": "/en/van-reservation"
+	},
+	"slug": {
+		"fi": "pakuvaraus",
+		"en": "van-reservation"
+	},
+	"title": {
+		"fi": "Pakuvaraus",
+		"en": "Van Reservation"
+	}
 }]
 

@@ -42,6 +42,9 @@ export const env = createEnv({
     MAILGUN_DOMAIN: z.string().min(1).optional(),
     MAILGUN_URL: httpUrl.optional(),
 
+    // pakuvaraus API, called only from the server
+    PAKUVARAUS_URL: httpUrl.default("https://paku.tietokilta.fi"),
+
     // Digitransit API
     DIGITRANSIT_SUBSCRIPTION_KEY: z.string().min(1).optional(),
 

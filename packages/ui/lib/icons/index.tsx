@@ -37,6 +37,7 @@ import {
   MoreHorizontalIcon,
   PhoneIcon,
   SendIcon,
+  VanIcon,
   XIcon,
   HandshakeIcon,
 } from "lucide-react";
@@ -87,6 +88,7 @@ export const icons = {
   Telegram: TelegramIcon,
   TikLogo,
   Tiktok: TiktokIcon,
+  Van: VanIcon,
   X: XIcon,
   NavGuild: NavGuildIcon,
   NavFuksis: NavFuksisIcon,
@@ -133,6 +135,7 @@ export {
   TelegramIcon,
   TikLogo,
   TiktokIcon,
+  VanIcon,
   XIcon,
   NavGuildIcon,
   NavFuksisIcon,

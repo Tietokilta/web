@@ -283,6 +283,9 @@ importers:
       '@tietokilta/ilmomasiina-models':
         specifier: 3.0.0-alpha.13
         version: 3.0.0-alpha.13
+      '@tietokilta/pakuvaraus-client':
+        specifier: ^0.2.0
+        version: 0.2.0
       '@tietokilta/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -2570,6 +2573,9 @@ packages:
   '@tietokilta/ilmomasiina-models@3.0.0-alpha.13':
     resolution: {integrity: sha512-4S/IvDSVLXEofSR1l3FPL9xOKdD5HaZGrAwCn65nftpTVjUMzY4PEdK0n5/zlqSN8IfH7QBOn3Q9iAyIxKOrDA==}
 
+  '@tietokilta/pakuvaraus-client@0.2.0':
+    resolution: {integrity: sha512-DBv6KEFADPH6jaurgAkV/I8roqfDBUdOS/E0Qr1lQitFsAa0jZgcUZcGK/nAB7YPZjEMmJqnEhfQZt587FbLdg==}
+
   '@tokenizer/inflate@0.4.1':
     resolution: {integrity: sha512-2mAv+8pkG6GIZiF1kNg1jAjh27IDxEPKwdGul3snfztFerfPGI1LjDezZp3i7BElXompqEtPmoPx6c2wgtWsOA==}
     engines: {node: '>=18'}
@@ -4501,6 +4507,12 @@ packages:
 
   once@1.4.0:
     resolution: {integrity: sha512-lNaJgI+2Q5URQBkccEKHTQOPaXdUxnZZElQTZY0MFUAuaEqe1E+Nyvgdz/aIyNi6Z9MzO5dv1H8n58/GELp3+w==}
+
+  openapi-fetch@0.17.0:
+    resolution: {integrity: sha512-PsbZR1wAPcG91eEthKhN+Zn92FMHxv+/faECIwjXdxfTODGSGegYv0sc1Olz+HYPvKOuoXfp+0pA2XVt2cI0Ig==}
+
+  openapi-typescript-helpers@0.1.0:
+    resolution: {integrity: sha512-OKTGPthhivLw/fHz6c3OPtg72vi86qaMlqbJuVJ23qOvQ+53uw1n7HdmkJFibloF7QEjDrDkzJiOJuockM/ljw==}
 
   oxfmt@0.80.0:
     resolution: {integrity: sha512-jy8/kYEomtC6g1LqXDl1LEXk5Ih+c7a1jB5wxqEp8qBmDoOD7Ei+XCxU2jGEjGUdBfoPef6rDiSENVLJ5gWq+Q==}
@@ -7450,6 +7462,10 @@ snapshots:
     dependencies:
       typebox: 1.4.3
 
+  '@tietokilta/pakuvaraus-client@0.2.0':
+    dependencies:
+      openapi-fetch: 0.17.0
+
   '@tokenizer/inflate@0.4.1':
     dependencies:
       debug: 4.4.3
@@ -9506,6 +9522,12 @@ snapshots:
   once@1.4.0:
     dependencies:
       wrappy: 1.0.2
+
+  openapi-fetch@0.17.0:
+    dependencies:
+      openapi-typescript-helpers: 0.1.0
+
+  openapi-typescript-helpers@0.1.0: {}
 
   oxfmt@0.80.0:
     dependencies:

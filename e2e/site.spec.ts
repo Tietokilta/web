@@ -225,6 +225,22 @@ test("the invoice generator form renders", async ({ page }) => {
   ).toBeVisible();
 });
 
+test("the van reservation form shows when the van is taken", async ({
+  page,
+}) => {
+  await page.goto("/fi/pakuvaraus");
+  await expect(
+    page.getByRole("textbox", { name: "Koko nimi", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Lähetä varauspyyntö", exact: true }),
+  ).toBeVisible();
+  // The fake pakuvaraus has the van taken all of this week
+  await expect(
+    page.locator(".rbc-event", { hasText: "Varattu" }).first(),
+  ).toBeVisible();
+});
+
 test("mobile navigation opens and follows a link", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/fi");
