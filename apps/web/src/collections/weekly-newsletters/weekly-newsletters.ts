@@ -15,7 +15,7 @@ const formatSlug: FieldHook<WeeklyNewsletter, WeeklyNewsletter["slug"]> = ({
 }) => {
   if (!data?.title) {
     req.payload.logger.warn("No title found for slug generation");
-    return;
+    return undefined;
   }
 
   return data.title

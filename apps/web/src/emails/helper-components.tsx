@@ -95,11 +95,11 @@ function LexicalSerializer({ nodes }: { nodes: Node[] }): JSX.Element {
             const Tag = node.tag;
 
             return (
-              <a href={`#${stringToId(lexicalNodeToTextContent(node))}`}>
-                <Tag
-                  id={stringToId(lexicalNodeToTextContent(node))}
-                  key={index}
-                >
+              <a
+                href={`#${stringToId(lexicalNodeToTextContent(node))}`}
+                key={index}
+              >
+                <Tag id={stringToId(lexicalNodeToTextContent(node))}>
                   {serializedChildren}
                 </Tag>
               </a>

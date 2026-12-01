@@ -90,5 +90,3 @@ export const CommitteeMembers = {
     },
   ],
 } as const satisfies CollectionConfig;
-
-export type CommitteeMembersSlug = (typeof CommitteeMembers)["slug"];

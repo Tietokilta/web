@@ -56,8 +56,8 @@ export function MagazineList({
             {issuesByYear[year]
               ?.sort(
                 (a, b) =>
-                  Number((a.issue as MagazineIssue).issueNumber) -
-                  Number((b.issue as MagazineIssue).issueNumber),
+                  (a.issue as MagazineIssue).issueNumber -
+                  (b.issue as MagazineIssue).issueNumber,
               )
               .map(({ issue }) => (
                 <IssueCard

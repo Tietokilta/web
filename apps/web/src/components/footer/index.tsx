@@ -14,6 +14,7 @@ import { assertUnreachable, cn } from "../../lib/utils";
 import { getLocale } from "../../locales/server";
 import { VersionSha } from "./version-sha";
 
+// eslint-disable-next-line typescript/consistent-return -- exhaustive switch; the default case throws via assertUnreachable
 function RenderFooterRow({
   block,
 }: {

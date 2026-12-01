@@ -1,7 +1,8 @@
 import { getTranslations } from "@locales/server";
 import type { Stop, StopType } from "../types/hsl-helper-types";
-import { HSLSchedules } from "./fetcher";
+import { fetchHSLSchedules } from "./fetcher";
 
+// eslint-disable-next-line typescript/consistent-return -- exhaustive switch over a union, no fall-through
 const getColor = (type: StopType): string => {
   switch (type) {
     case "metro":
@@ -13,6 +14,7 @@ const getColor = (type: StopType): string => {
   }
 };
 
+// eslint-disable-next-line typescript/consistent-return -- exhaustive switch over a union, no fall-through
 const stopName = async (type: StopType) => {
   const t = await getTranslations("infoscreen");
   switch (type) {
@@ -59,7 +61,7 @@ function HSLSchedule({ stop }: HSLScheduleProps) {
 }
 
 export async function HSLcombinedSchedule() {
-  const stopData = await HSLSchedules();
+  const stopData = await fetchHSLSchedules();
 
   if (stopData.length === 0) {
     return null;

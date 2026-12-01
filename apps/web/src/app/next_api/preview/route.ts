@@ -34,5 +34,5 @@ export async function GET(req: Request): Promise<Response> {
 
   (await draftMode()).enable();
 
-  redirect(path);
+  return redirect(path);
 }

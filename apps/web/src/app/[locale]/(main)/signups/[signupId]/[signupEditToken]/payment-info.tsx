@@ -43,6 +43,7 @@ function PaymentInfoClient({ signup, onStartPayment }: PaymentInfoProps) {
   const formatPrice = (value: number | null | undefined) =>
     !value ? "-" : currencyFormatter(locale, value);
 
+  // eslint-disable-next-line typescript/consistent-return -- exhaustive switch over a union, no fall-through
   const paymentStatusText = (() => {
     switch (signup.signup.paymentStatus) {
       case SignupPaymentStatus.PAID:
