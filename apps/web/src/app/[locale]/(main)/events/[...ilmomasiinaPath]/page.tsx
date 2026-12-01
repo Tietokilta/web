@@ -18,6 +18,7 @@ const getReplacement = (key: string) => {
   if (key in languageMappings) {
     return languageMappings[key as Key];
   }
+  return undefined;
 };
 
 type Key = keyof typeof languageMappings;

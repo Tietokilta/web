@@ -30,7 +30,7 @@ const getFormattedPath = async (
       { data },
       "Could not format page path: missing slug or localization config",
     );
-    return;
+    return undefined;
   }
 
   const availableLocales = req.payload.config.localization.localeCodes;

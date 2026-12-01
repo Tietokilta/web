@@ -51,10 +51,6 @@
       "error",
       { "allow": ["_status", "_form", "__dirname"] }
     ],
-    // Exhaustive switches without a default and Payload hooks that return
-    // undefined to keep a value both trip this rule; TypeScript checks the
-    // return types instead
-    "typescript/consistent-return": "off",
     // Kept as warnings until the existing findings are reviewed one by one;
     // the fixes change runtime or render behavior
     "jsx-a11y/mouse-events-have-key-events": "warn",

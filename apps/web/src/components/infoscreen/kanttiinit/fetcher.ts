@@ -47,7 +47,7 @@ export const fetchMenus = async (locale: Locale): Promise<RestaurantMenu[]> => {
           (r) => String(r.id) === restaurantId,
         );
         if (!restaurant || !restaurantMenus) {
-          return;
+          return undefined;
         }
         return {
           restaurant,
@@ -82,7 +82,7 @@ const mapMenus = (restaurantMenus: DayMenuResponse): DayMenu[] => {
     const mappedFoods = Object.entries(foodsGroupedByPrefix)
       .map(([prefix, group]): Food | undefined => {
         if (!group?.length) {
-          return;
+          return undefined;
         }
         const foodDescription = formatFoods(group);
         return foodDescription === ""

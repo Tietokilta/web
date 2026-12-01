@@ -26,25 +26,24 @@ function NavigationLink({
   pageOrTopic: MainNavigationItem[number];
 }) {
   if (pageOrTopic.type === "page") {
-    const path =
-      (pageOrTopic.pageConfig?.page as Page | undefined)?.path ?? "#broken";
+    const page = pageOrTopic.pageConfig?.page as Page;
+    const path = page.path ?? "#broken";
 
     return (
       <Link
         className="underline-offset-2 hover:underline aria-[current='page']:underline"
         href={path}
       >
-        <span>{(pageOrTopic.pageConfig?.page as Page | undefined)?.title}</span>
+        <span>{page.title}</span>
       </Link>
     );
   }
 
+  const topic = pageOrTopic.topicConfig?.topic as Topic;
   return (
     <Collapsible className="group">
       <CollapsibleTrigger className="flex items-center gap-2">
-        <span>
-          {(pageOrTopic.topicConfig?.topic as Topic | undefined)?.title}
-        </span>
+        <span>{topic.title}</span>
         <ChevronDownIcon
           aria-hidden="true"
           className="block size-6 group-open:hidden"
