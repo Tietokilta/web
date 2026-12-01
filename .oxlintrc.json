@@ -2,8 +2,8 @@
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["import", "unicorn", "react", "jsx-a11y", "typescript"],
   "categories": {
-    "correctness": "warn",
-    "suspicious": "warn"
+    "correctness": "error",
+    "suspicious": "error"
   },
   "env": {
     "builtin": true,
@@ -22,20 +22,20 @@
   "ignorePatterns": ["node_modules/", "dist/", ".next/"],
   "rules": {
     "no-unused-vars": [
-      "warn",
+      "error",
       {
         "argsIgnorePattern": "^_",
         "varsIgnorePattern": "^_",
         "caughtErrorsIgnorePattern": "^_"
       }
     ],
-    "react/jsx-no-target-blank": ["warn", { "allowReferrer": true }],
-    "react/jsx-no-useless-fragment": ["warn", { "allowExpressions": true }],
-    "unicorn/filename-case": ["warn", { "case": "kebabCase" }],
-    "array-callback-return": ["warn", { "allowImplicit": true }],
-    "prefer-promise-reject-errors": ["warn", { "allowEmptyReject": true }],
-    "func-names": ["warn", "as-needed"],
-    "new-cap": ["warn", { "capIsNew": false }],
+    "react/jsx-no-target-blank": ["error", { "allowReferrer": true }],
+    "react/jsx-no-useless-fragment": ["error", { "allowExpressions": true }],
+    "unicorn/filename-case": ["error", { "case": "kebabCase" }],
+    "array-callback-return": ["error", { "allowImplicit": true }],
+    "prefer-promise-reject-errors": ["error", { "allowEmptyReject": true }],
+    "func-names": ["error", "as-needed"],
+    "new-cap": ["error", { "capIsNew": false }],
     "react/react-in-jsx-scope": "off",
     "react/iframe-missing-sandbox": "off",
     "unicorn/consistent-function-scoping": "off",
@@ -44,18 +44,47 @@
     "unicorn/no-array-reverse": "off",
     "import/no-unassigned-import": "off",
     "typescript/no-unsafe-type-assertion": "off",
-    "typescript/no-unnecessary-type-arguments": "off"
+    "typescript/no-unnecessary-type-arguments": "off",
+    // Payload's _status field, the signup form's _form error key and the ESM
+    // __dirname shim are names this code does not choose
+    "no-underscore-dangle": [
+      "error",
+      { "allow": ["_status", "_form", "__dirname"] }
+    ],
+    // Exhaustive switches without a default and Payload hooks that return
+    // undefined to keep a value both trip this rule; TypeScript checks the
+    // return types instead
+    "typescript/consistent-return": "off",
+    // Kept as warnings until the existing findings are reviewed one by one;
+    // the fixes change runtime or render behavior
+    "jsx-a11y/mouse-events-have-key-events": "warn",
+    "react/exhaustive-effect-dependencies": "warn",
+    "react/purity": "warn",
+    "react/refs": "warn",
+    "react/set-state-in-effect": "warn",
+    // The existing finding narrows a string to an enum with an `in` check,
+    // which tests the enum's keys rather than its values; fixing it changes
+    // which errors get translated
+    "typescript/no-unsafe-enum-assignment": "warn"
   },
   "overrides": [
+    {
+      // Payload records migration names in the database, so these files
+      // keep their generated names
+      "files": ["**/migrations/*.ts"],
+      "rules": {
+        "unicorn/filename-case": "off"
+      }
+    },
     {
       "files": ["**/*.ts?(x)"],
       "rules": {
         "typescript/ban-ts-comment": [
-          "warn",
+          "error",
           { "minimumDescriptionLength": 10 }
         ],
         "typescript/consistent-type-imports": [
-          "warn",
+          "error",
           {
             "disallowTypeAnnotations": true,
             "fixStyle": "inline-type-imports",
@@ -63,15 +92,15 @@
           }
         ],
         "typescript/explicit-function-return-type": [
-          "warn",
+          "error",
           { "allowExpressions": true }
         ],
         "typescript/require-array-sort-compare": [
-          "warn",
+          "error",
           { "ignoreStringArrays": true }
         ],
         "typescript/restrict-plus-operands": [
-          "warn",
+          "error",
           {
             "allowAny": false,
             "allowBoolean": false,
@@ -81,7 +110,7 @@
           }
         ],
         "typescript/restrict-template-expressions": [
-          "warn",
+          "error",
           {
             "allowAny": false,
             "allowBoolean": false,

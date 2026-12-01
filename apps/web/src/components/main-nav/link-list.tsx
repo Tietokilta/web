@@ -52,9 +52,9 @@ function NavigationLink({
           )}
           href={localisedPath}
         >
-          {(pageOrTopic.pageConfig?.page as Page).title}
+          {(pageOrTopic.pageConfig?.page as Page | undefined)?.title}
         </Link>
-        {!!(pageOrTopic.pageConfig?.page as Page).icon && (
+        {!!(pageOrTopic.pageConfig?.page as Page | undefined)?.icon && (
           <span
             aria-hidden="true"
             className="absolute inset-0 flex items-center justify-center"
@@ -64,7 +64,10 @@ function NavigationLink({
               height={80}
               aria-hidden="true"
               className="z-0 opacity-0 transition-opacity duration-300 group-hover/link:opacity-15"
-              name={(pageOrTopic.pageConfig?.page as Page).icon ?? "HelpCircle"}
+              name={
+                (pageOrTopic.pageConfig?.page as Page | undefined)?.icon ??
+                "HelpCircle"
+              }
             />
           </span>
         )}
@@ -77,9 +80,9 @@ function NavigationLink({
       <div className="group/link relative flex h-20 items-center justify-center">
         <NavigationMenuTrigger className={fluidPaddingClassName}>
           <span className="hover:underline">
-            {(pageOrTopic.topicConfig?.topic as Topic).title}
+            {(pageOrTopic.topicConfig?.topic as Topic | undefined)?.title}
           </span>
-          {!!(pageOrTopic.topicConfig?.topic as Topic).icon && (
+          {!!(pageOrTopic.topicConfig?.topic as Topic | undefined)?.icon && (
             <span
               aria-hidden="true"
               className="absolute inset-0 flex items-center justify-center"
@@ -90,7 +93,8 @@ function NavigationLink({
                 aria-hidden="true"
                 className="z-0 opacity-0 transition-opacity duration-300 group-hover/link:opacity-30"
                 name={
-                  (pageOrTopic.topicConfig?.topic as Topic).icon ?? "HelpCircle"
+                  (pageOrTopic.topicConfig?.topic as Topic | undefined)?.icon ??
+                  "HelpCircle"
                 }
               />
             </span>

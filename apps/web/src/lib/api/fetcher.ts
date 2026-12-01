@@ -31,7 +31,7 @@ function fetcher<TRequest, TResponse>({
     // eslint-disable-next-line no-console -- for debugging purposes
     console.log("tagToCache", tags);
 
-    const draft = Boolean(isDraftMode) && Boolean(payloadToken);
+    const draft = isDraftMode && Boolean(payloadToken);
 
     const res = await dataFetcher(req, draft, {
       // this is the key we'll use to on-demand revalidate pages that use this data
@@ -73,7 +73,7 @@ export function getAllCollectionItems<
         // Needs to be bigger than 1 to get media / images
         limit: req.limit ?? 100,
         sort: globalOpts.sort,
-      }).toString()}`;
+      })}`;
 
       // eslint-disable-next-line no-console -- for debugging purposes
       console.log("getAll", collectionSlug, "req", req, "fetchUrl", fetchUrl);
@@ -118,7 +118,7 @@ export function getGlobal<TResponse>(
         depth: globalOpts.depth ?? 10, // TODO: remove this when we have a better way to handle depth for example with GraphQL
         // Needs to be bigger than 1 to get media / images
         ...(draft ? { draft: "true" } : {}),
-      }).toString()}`;
+      })}`;
 
       // eslint-disable-next-line no-console -- for debugging purposes
       console.log("getGlobal", "path", "fetchUrl", fetchUrl);

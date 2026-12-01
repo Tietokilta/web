@@ -42,16 +42,16 @@ export const fetchMenus = async (locale: Locale): Promise<RestaurantMenu[]> => {
     const restaurants = await KanttiinitRestaurants(locale);
     const menus = await KanttiinitMenus(locale);
     const newMenus: RestaurantMenu[] = Object.entries(menus)
-      .map(([restaurantId, menus]) => {
+      .map(([restaurantId, restaurantMenus]) => {
         const restaurant = restaurants.find(
-          (restaurant) => String(restaurant.id) === restaurantId,
+          (r) => String(r.id) === restaurantId,
         );
-        if (!restaurant || !menus) {
+        if (!restaurant || !restaurantMenus) {
           return;
         }
         return {
           restaurant,
-          menus: mapMenus(menus),
+          menus: mapMenus(restaurantMenus),
         };
       })
       .filter(isDefined);
@@ -80,22 +80,22 @@ const mapMenus = (restaurantMenus: DayMenuResponse): DayMenu[] => {
       menu.title.split(":")[0].trim(),
     );
     const mappedFoods = Object.entries(foodsGroupedByPrefix)
-      .map(([prefix, foods]): Food | undefined => {
-        if (!foods?.length) {
+      .map(([prefix, group]): Food | undefined => {
+        if (!group?.length) {
           return;
         }
-        const foodDescription = formatFoods(foods);
+        const foodDescription = formatFoods(group);
         return foodDescription === ""
           ? {
               title: "",
-              id: foods[0].id,
-              properties: unique(foods.flatMap(({ properties }) => properties)),
+              id: group[0].id,
+              properties: unique(group.flatMap(({ properties }) => properties)),
               description: prefix,
             }
           : {
               title: prefix,
-              id: foods[0].id,
-              properties: unique(foods.flatMap(({ properties }) => properties)),
+              id: group[0].id,
+              properties: unique(group.flatMap(({ properties }) => properties)),
               description: foodDescription,
             };
       })

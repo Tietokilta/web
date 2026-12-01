@@ -1,6 +1,6 @@
 import { getTranslations } from "@locales/server";
 import type { Stop, StopType } from "../types/hsl-helper-types";
-import { HSLSchedules } from "./fetcher";
+import { fetchHSLSchedules } from "./fetcher";
 
 const getColor = (type: StopType): string => {
   switch (type) {
@@ -59,7 +59,7 @@ function HSLSchedule({ stop }: HSLScheduleProps) {
 }
 
 export async function HSLcombinedSchedule() {
-  const stopData = await HSLSchedules();
+  const stopData = await fetchHSLSchedules();
 
   if (stopData.length === 0) {
     return null;

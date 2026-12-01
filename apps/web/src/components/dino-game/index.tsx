@@ -434,7 +434,7 @@ export function DinoGame() {
         tabIndex={0}
         width="750"
       />
-      {Boolean(hasEnded) && (
+      {hasEnded && (
         <button
           className="absolute top-1/2 left-1/2 z-10 w-1/12 -translate-x-1/2 -translate-y-1/2"
           onClick={handleClick}

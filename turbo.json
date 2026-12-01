@@ -48,6 +48,7 @@
     },
     "lint": {
       "dependsOn": ["^build", "codegen", "^codegen"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/.oxlintrc.json"],
       "persistent": false
     },
     "lint:fix": {

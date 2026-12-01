@@ -1,7 +1,5 @@
 import { type PayloadHandler } from "payload";
 import { render } from "react-email";
-import { type Node } from "@lexical-types";
-import { type WeeklyNewsletter } from "@payload-types";
 import { signedIn } from "../access/signed-in";
 import { NewsletterEmail } from "../emails/newsletter-email";
 import { type Locale } from "../emails/utils/utils";
@@ -22,20 +20,20 @@ export const newsletterSenderController: PayloadHandler = async (req) => {
     }
 
     // Fetch the English version of the newsletter
-    const englishNewsletter = (await req.payload.findByID({
+    const englishNewsletter = await req.payload.findByID({
       collection: "weekly-newsletters",
       id: newsletterId,
       depth: 2,
       locale: "en",
-    })) as unknown as WeeklyNewsletter;
+    });
 
     // Fetch the Finnish version of the newsletter
-    const finnishNewsletter = (await req.payload.findByID({
+    const finnishNewsletter = await req.payload.findByID({
       collection: "weekly-newsletters",
       id: newsletterId,
       depth: 2,
       locale: "fi",
-    })) as unknown as WeeklyNewsletter;
+    });
 
     const { PUBLIC_LEGACY_URL, PUBLIC_FRONTEND_URL } = env;
 
@@ -159,21 +157,19 @@ export const getTelegramMessageController: PayloadHandler = async (req) => {
 
     const locale = getLocale(req);
 
-    if (!([undefined, "fi", "en", "all"] as const).includes(locale as Locale)) {
+    if (!([undefined, "fi", "en", "all"] as const).includes(locale)) {
       return Response.json({ error: "Locale is required" }, { status: 400 });
     }
 
-    const newsletter = (await req.payload.findByID({
+    const newsletter = await req.payload.findByID({
       collection: "weekly-newsletters",
       id: newsletterId,
       depth: 2,
       locale,
-    })) as unknown as WeeklyNewsletter;
+    });
     let message = "";
     message += `**${newsletter.title}**\n\n`;
-    message += parseToTelegramString(
-      newsletter.greetings.root.children as Node[],
-    );
+    message += parseToTelegramString(newsletter.greetings.root.children);
     message += parseToc(newsletter, locale as Locale);
 
     return Response.json({ message });

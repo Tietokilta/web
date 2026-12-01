@@ -65,5 +65,3 @@ export const Media = {
     },
   ],
 } as const satisfies CollectionConfig;
-
-export type MediaSlug = (typeof Media)["slug"];

@@ -88,6 +88,7 @@ export const config: Partial<Config> = {
 };
 
 export const plugin: ReturnType<typeof twPlugin> = twPlugin(
+  // eslint-disable-next-line typescript/unbound-method -- Tailwind's plugin API is meant to be destructured
   ({ addUtilities, matchUtilities }) => {
     matchUtilities({
       "content-alt": (value) => ({

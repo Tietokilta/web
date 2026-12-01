@@ -26,14 +26,15 @@ function NavigationLink({
   pageOrTopic: MainNavigationItem[number];
 }) {
   if (pageOrTopic.type === "page") {
-    const path = (pageOrTopic.pageConfig?.page as Page).path ?? "#broken";
+    const path =
+      (pageOrTopic.pageConfig?.page as Page | undefined)?.path ?? "#broken";
 
     return (
       <Link
         className="underline-offset-2 hover:underline aria-[current='page']:underline"
         href={path}
       >
-        <span>{(pageOrTopic.pageConfig?.page as Page).title}</span>
+        <span>{(pageOrTopic.pageConfig?.page as Page | undefined)?.title}</span>
       </Link>
     );
   }
@@ -41,7 +42,9 @@ function NavigationLink({
   return (
     <Collapsible className="group">
       <CollapsibleTrigger className="flex items-center gap-2">
-        <span>{(pageOrTopic.topicConfig?.topic as Topic).title}</span>
+        <span>
+          {(pageOrTopic.topicConfig?.topic as Topic | undefined)?.title}
+        </span>
         <ChevronDownIcon
           aria-hidden="true"
           className="block size-6 group-open:hidden"
