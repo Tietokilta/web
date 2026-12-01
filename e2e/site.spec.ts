@@ -241,6 +241,27 @@ test("the van reservation form shows when the van is taken", async ({
   ).toBeVisible();
 });
 
+test("a navigation link to a page of this site keeps the visitor's language", async ({
+  page,
+}) => {
+  // Straight to an English page, so no cookie remembers a language
+  await page.goto("/en");
+  const menu = page.getByRole("button", { name: "Guild", exact: true });
+  // A hover before hydration is lost, so repeat it until the menu opens
+  await expect(async () => {
+    await page.mouse.move(0, 0);
+    await menu.hover();
+    await expect(menu).toHaveAttribute("aria-expanded", "true", {
+      timeout: 1000,
+    });
+  }).toPass();
+  const opened = page.waitForEvent("popup");
+  await page
+    .getByRole("link", { name: "Van reservation", exact: true })
+    .click();
+  await expect(await opened).toHaveURL(/\/en\/van-reservation$/);
+});
+
 test("mobile navigation opens and follows a link", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/fi");
