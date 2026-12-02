@@ -66,10 +66,6 @@ export async function SaveAction(
 
   const attachments = formData.getAll("attachments") as File[];
 
-  const FormattedBankAccountNumber = (
-    formData.get("bank_account_number") as string
-  ).replace(" ", "");
-
   const json: LaskugeneraattoriRequest = {
     recipient_name: formData.get("recipient_name") as string,
     recipient_email: formData.get("recipient_email") as string,
@@ -81,7 +77,7 @@ export async function SaveAction(
     phone_number: formData.get("phone_number") as string,
     subject: formData.get("subject") as string,
     description: formData.get("description") as string,
-    bank_account_number: FormattedBankAccountNumber,
+    bank_account_number: formData.get("bank_account_number") as string,
     // An empty value means the CMS had no cost pools to offer: leave the field out entirely
     // rather than sending "", which the backend would reject as a malformed id
     cost_pool: (formData.get("cost_pool") as string | null) || undefined,
