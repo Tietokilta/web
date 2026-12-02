@@ -42,8 +42,9 @@ export const env = createEnv({
     MAILGUN_DOMAIN: z.string().min(1).optional(),
     MAILGUN_URL: httpUrl.optional(),
 
-    // pakuvaraus API, called only from the server
-    PAKUVARAUS_URL: httpUrl.default("https://paku.tietokilta.fi"),
+    // pakuvaraus API, called only from the server. No default: a request from
+    // the van reservation form is a real one, so only a deployment names production
+    PAKUVARAUS_URL: httpUrl.optional(),
 
     // Digitransit API
     DIGITRANSIT_SUBSCRIPTION_KEY: z.string().min(1).optional(),

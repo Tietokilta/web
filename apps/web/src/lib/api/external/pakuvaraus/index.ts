@@ -5,8 +5,11 @@ import {
 import { env } from "../../../../env";
 import { type ApiResponse, err, ok } from "../helpers";
 
-// The API allows no cross-origin requests, so it is only called from the server
-export const api = createPakuvarausClient({ baseUrl: env.PAKUVARAUS_URL });
+// The API allows no cross-origin requests, so it is only called from the server.
+// Null when PAKUVARAUS_URL is not set: then every request here fails
+export const api = env.PAKUVARAUS_URL
+  ? createPakuvarausClient({ baseUrl: env.PAKUVARAUS_URL })
+  : null;
 
 /** A time when the van is taken. */
 export interface BusySlot {
@@ -26,6 +29,7 @@ export interface BusySlot {
  * visitor after a quiet day would see that day's old reservations.
  */
 export const fetchBusySlots = async (): Promise<ApiResponse<BusySlot[]>> => {
+  if (!api) return err("pakuvaraus-fetch-fail");
   try {
     const { data } = await api.GET("/reservations", { cache: "no-store" });
     if (!data) return err("pakuvaraus-fetch-fail");
@@ -53,6 +57,7 @@ export const getReservation = async (
   editKey: string,
 ): Promise<ApiResponse<OwnReservation>> => {
   if (!isEditKey(editKey)) return err("pakuvaraus-reservation-not-found");
+  if (!api) return err("pakuvaraus-fetch-fail");
   try {
     const { data, response } = await api.GET("/reservations/{edit_key}", {
       params: { path: { edit_key: editKey } },

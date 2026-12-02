@@ -124,6 +124,7 @@ export async function createReservationAction(
 ): Promise<ReservationFormState> {
   const parsed = parse(formData);
   if ("fieldErrors" in parsed) return invalid(parsed.fieldErrors);
+  if (!api) return invalid({}, "unknown");
 
   try {
     const { data, error, response } = await api.POST("/reservations", {
@@ -148,7 +149,7 @@ export async function cancelReservationAction(
   formData: FormData,
 ): Promise<CancelState> {
   const editKey = text(formData, "editKey");
-  if (!isEditKey(editKey)) return { ok: false };
+  if (!isEditKey(editKey) || !api) return { ok: false };
 
   try {
     const { data } = await api.POST("/reservations/{edit_key}/cancel", {
