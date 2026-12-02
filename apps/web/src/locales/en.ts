@@ -142,7 +142,7 @@ const en = {
     Availability: "Availability",
     timezoneNote: "All times are Finnish time.",
     selectHelp:
-      "Drag over the calendar to pick a time, or type the times below. For a reservation of several days, use the month view or the fields.",
+      "Click a start time in the calendar and then an end time, which can be on another day. Within one day you can also drag over the time. You can also type the times in the fields below.",
     Loading: "Loading the reservation calendar…",
     availabilityFailed:
       "The reservation calendar could not be loaded. Try again in a moment.",

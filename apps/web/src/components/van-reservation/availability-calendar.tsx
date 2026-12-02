@@ -99,6 +99,8 @@ export default function AvailabilityCalendar({
     window.matchMedia("(min-width: 40rem)").matches ? Views.WEEK : Views.DAY,
   );
   const [date, setDate] = useState(now);
+  // The start that a click picked. The next click picks the end, on any day
+  const [anchor, setAnchor] = useState<WallTime | null>(null);
 
   // Show the selection when it changes, such as when it is typed into the fields
   const selectionStart = selection ? wallTimeToGridDate(selection.start) : null;
@@ -130,7 +132,7 @@ export default function AvailabilityCalendar({
     });
   }
 
-  const handleSelectSlot = ({ start, end, slots }: SlotInfo) => {
+  const handleSelectSlot = ({ start, end, slots, action }: SlotInfo) => {
     // Whole days, picked in the month view or above the week. The calendar
     // counts where they end in the browser's own time zone, so count again
     const spacing =
@@ -142,10 +144,20 @@ export default function AvailabilityCalendar({
     // A day may start at a midnight that has passed
     const from = start < now ? roundUpToStep(now) : start;
     if (from >= to || !isClockTime(from) || !isClockTime(to)) return;
-    onSelect({
+    const picked = {
       start: gridDateToWallTime(from),
       end: gridDateToWallTime(to),
-    });
+    };
+    // Dragging stays within a day, so a reservation of several days is two
+    // clicks: one for the start and one for the end
+    const clicked = action !== "select";
+    const endsSelection =
+      clicked &&
+      anchor !== null &&
+      anchor === selection?.start &&
+      picked.end > anchor;
+    setAnchor(clicked && !endsSelection ? picked.start : null);
+    onSelect(endsSelection ? { start: anchor, end: picked.end } : picked);
   };
 
   const unavailable = {

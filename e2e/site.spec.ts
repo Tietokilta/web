@@ -241,6 +241,48 @@ test("the van reservation form shows when the van is taken", async ({
   ).toBeVisible();
 });
 
+test("two clicks in the van calendar pick a reservation of several days", async ({
+  page,
+}) => {
+  await page.goto("/fi/pakuvaraus");
+  // The fake pakuvaraus has the van taken until a week from now
+  const next = page.getByRole("button", { name: "Seuraava", exact: true });
+  await next.click();
+  await next.click();
+
+  const clickHalfHour = async (day: number, halfHour: number) => {
+    const slot = page
+      .locator(".rbc-day-slot")
+      .nth(day)
+      .locator(".rbc-time-slot")
+      .nth(halfHour);
+    // To the middle of the window, clear of the page's fixed header
+    await slot.evaluate((element) => {
+      element.scrollIntoView({ block: "center" });
+    });
+    const box = await slot.boundingBox();
+    if (!box) throw new Error("The calendar has no such half hour");
+    // The reservations are drawn in a layer over the half hours
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  };
+  // A column header reads like "08 tiis."
+  const dayOfMonth = async (day: number) =>
+    (await page.locator(".rbc-time-header .rbc-header").nth(day).innerText())
+      .trim()
+      .slice(0, 2);
+
+  // From 10:00 on the second day of the week to the half hour that starts at
+  // 14:00 on the fourth
+  await clickHalfHour(1, 20);
+  await clickHalfHour(3, 28);
+  await expect(
+    page.getByRole("textbox", { name: "Alkaa", exact: true }),
+  ).toHaveValue(new RegExp(`-${await dayOfMonth(1)}T10:00$`));
+  await expect(
+    page.getByRole("textbox", { name: "Päättyy", exact: true }),
+  ).toHaveValue(new RegExp(`-${await dayOfMonth(3)}T14:30$`));
+});
+
 test("a navigation link to a page of this site keeps the visitor's language", async ({
   page,
 }) => {
