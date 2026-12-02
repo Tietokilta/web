@@ -37,8 +37,7 @@ jobs:
         run: |
           VERSION=$(pnpm --filter e2e exec playwright --version)
           echo "version=${VERSION#Version }" >> "$GITHUB_OUTPUT"
-      # Only pushes to the default branch save caches, so restore the browsers
-      # that checks.yml saved there; see checks.yml
+      # checks.yml saves these keys on the default branch, so only restore them
       - name: Restore Playwright Chromium
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: chromium-cache

@@ -1,18 +1,10 @@
 name: Release
-# Everything that ships from main: run checks.yml, which also pushes the
-# smoke-tested image as sha-<commit>, then publish @tietokilta/ui to npm,
-# promote the image to latest and deploy it to Azure. Only pushes to main ship
-# anything.
 on:
   push:
     branches:
       - main
 
-# Runs queue instead of cancelling each other, so a newer push never stops a
-# deploy or publish halfway. GitHub keeps at most one pending run per group:
-# when a third push arrives while one run is in progress and another is
-# waiting, the waiting run is replaced by the newer one, which ships its
-# commits too.
+# Queue instead of cancelling, so a deploy or publish never stops halfway.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
@@ -104,8 +96,7 @@ jobs:
     name: Deploy to Azure
     runs-on: ubuntu-latest
     needs: publish-docker
-    # One deploy to the app at a time, never cancelled halfway, so one run
-    # cannot replace the image another run is waiting to see served.
+    # So one run cannot replace the image another run is waiting to see served
     concurrency:
       group: deploy-tikweb-web-prod
       cancel-in-progress: false
