@@ -1,23 +1,34 @@
 "use client";
 
 import "../../custom-pages/event-calendar.css";
+import {
+  format,
+  getDay,
+  isSameDay,
+  startOfDay,
+  startOfHour,
+  startOfWeek,
+} from "date-fns";
+import { enUS } from "date-fns/locale/en-US";
+import { fi } from "date-fns/locale/fi";
 import { useState } from "react";
-import { Calendar, type SlotInfo, type View, Views } from "react-big-calendar";
+import {
+  Calendar,
+  type Formats,
+  type SlotInfo,
+  type View,
+  Views,
+  dateFnsLocalizer,
+} from "react-big-calendar";
 import type { BusySlot } from "../../lib/api/external/pakuvaraus";
 import {
   dateToWallTime,
   gridDateToWallTime,
   type WallTime,
   wallTimeSpan,
-  wallTimeToDate,
   wallTimeToGridDate,
 } from "../../lib/api/external/pakuvaraus/time";
 import { useLocale, useTranslations } from "../../locales/client";
-import {
-  eventEnd,
-  wallClockFormats,
-  wallClockLocalizer,
-} from "./wall-clock-localizer";
 
 type SlotKind = "reserved" | "guild" | "pending" | "selection";
 
@@ -62,24 +73,54 @@ function slotKind(slot: BusySlot): SlotKind {
 }
 
 const STEP_MINUTES = 30;
-const DAY = 24 * 60 * 60 * 1000;
+const MINUTE = 60_000;
 
-const scrollToTime = new Date(Date.UTC(1970, 0, 1, 8));
+// The same localizer as the events calendar has, with weeks from Monday
+const localizer = dateFnsLocalizer({
+  format,
+  startOfWeek: (date: Date) => startOfWeek(date, { weekStartsOn: 1 }),
+  getDay,
+  locales: { en: enUS, fi },
+});
 
-// The calendar is given Finnish clock times, not instants: see the localizer
+const scrollToTime = new Date(1970, 0, 1, 8);
+
+// The calendar is given Finnish clock times as times of the browser's own zone
 function toGridDate(wallTime: WallTime): Date {
   return wallTimeToGridDate(wallTime) ?? new Date(wallTime);
 }
 
-/** Whether Finland has this clock time: summer time skips an hour as it starts. */
-function isClockTime(gridDate: Date): boolean {
-  return wallTimeToDate(gridDateToWallTime(gridDate)) !== null;
+/** The next half hour, or the time itself when it is one. */
+function roundUpToStep(date: Date): Date {
+  const hour = startOfHour(date).getTime();
+  const step = STEP_MINUTES * MINUTE;
+  return new Date(hour + Math.ceil((date.getTime() - hour) / step) * step);
 }
 
-function roundUpToStep(date: Date): Date {
-  const step = STEP_MINUTES * 60 * 1000;
-  return new Date(Math.ceil(date.getTime() / step) * step);
-}
+const isMidnight = (date: Date) =>
+  date.getTime() === startOfDay(date).getTime();
+
+/**
+ * The end to give the calendar for an event. The calendar counts an event that
+ * ends at midnight into the next day as well and draws a stub of it there, so
+ * such an event is ended a millisecond earlier. Not one that also starts at
+ * midnight: the calendar shows it above the days it covers, where it has no
+ * stub, and only if both its ends are whole days.
+ */
+const eventEnd = (start: Date, end: Date): Date =>
+  isMidnight(end) && !isMidnight(start) ? new Date(end.getTime() - 1) : end;
+
+// Rounded up to the minute, which shows the midnight that `eventEnd` took away
+const time = (date: Date) =>
+  format(new Date(Math.ceil(date.getTime() / MINUTE) * MINUTE), "HH:mm");
+
+const formats: Formats = {
+  timeGutterFormat: "HH:mm",
+  eventTimeRangeFormat: ({ start, end }) => `${time(start)} – ${time(end)}`,
+  eventTimeRangeStartFormat: ({ start }) => `${time(start)} –`,
+  eventTimeRangeEndFormat: ({ end }) => `– ${time(end)}`,
+  selectRangeFormat: ({ start, end }) => `${time(start)} – ${time(end)}`,
+};
 
 export default function AvailabilityCalendar({
   busySlots,
@@ -118,7 +159,7 @@ export default function AvailabilityCalendar({
     const end = toGridDate(span.end);
     return {
       start,
-      end: eventEnd({ start, end }),
+      end: eventEnd(start, end),
       title: t(slotLabels[kind]),
       resource: kind,
     };
@@ -126,24 +167,18 @@ export default function AvailabilityCalendar({
   if (selectionStart && selectionEnd && selectionStart < selectionEnd) {
     events.push({
       start: selectionStart,
-      end: eventEnd({ start: selectionStart, end: selectionEnd }),
+      end: eventEnd(selectionStart, selectionEnd),
       title: t(slotLabels.selection),
       resource: "selection",
     });
   }
 
-  const handleSelectSlot = ({ start, end, slots, action }: SlotInfo) => {
-    // Whole days, picked in the month view or above the week. The calendar
-    // counts where they end in the browser's own time zone, so count again
-    const spacing =
-      slots.length > 1 ? slots[1].getTime() - slots[0].getTime() : DAY;
-    const wholeDays = slots[0].getTime() % DAY === 0 && spacing >= DAY;
-    const last = slots[slots.length - 1];
+  const handleSelectSlot = ({ start, end, action }: SlotInfo) => {
     // A time picked at the end of a day ends a millisecond before midnight
-    const to = wholeDays ? new Date(last.getTime() + DAY) : roundUpToStep(end);
+    const to = roundUpToStep(end);
     // A day may start at a midnight that has passed
     const from = start < now ? roundUpToStep(now) : start;
-    if (from >= to || !isClockTime(from) || !isClockTime(to)) return;
+    if (from >= to) return;
     const picked = {
       start: gridDateToWallTime(from),
       end: gridDateToWallTime(to),
@@ -166,9 +201,9 @@ export default function AvailabilityCalendar({
 
   return (
     <Calendar<CalendarSlot>
-      localizer={wallClockLocalizer}
+      localizer={localizer}
       culture={locale}
-      formats={wallClockFormats}
+      formats={formats}
       messages={{
         week: tCalendar("Week"),
         day: tCalendar("Day"),
@@ -199,13 +234,9 @@ export default function AvailabilityCalendar({
           fontSize: "0.75rem",
         },
       })}
-      slotPropGetter={(slot) =>
-        slot < now || !isClockTime(slot) ? unavailable : {}
-      }
+      slotPropGetter={(slot) => (slot < now ? unavailable : {})}
       dayPropGetter={(day) =>
-        view === Views.MONTH &&
-        day < now &&
-        !wallClockLocalizer.isSameDate(day, now)
+        view === Views.MONTH && day < now && !isSameDay(day, now)
           ? unavailable
           : {}
       }

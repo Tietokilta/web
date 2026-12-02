@@ -84,17 +84,18 @@ export function wallTimeSpan(
 }
 
 /**
- * The same clock time as a Date whose UTC fields hold it, for a calendar grid
- * that counts in UTC. Such a grid has a row for every Finnish clock time
- * whatever the browser's own time zone is.
+ * The same clock time in the browser's own time zone, for the calendar, which
+ * draws in that zone like the events calendar does. In Finland that is the
+ * time itself. Elsewhere the calendar still shows Finnish clock times, and one
+ * can land an hour off only on a night when the visitor's own clocks change.
  */
 export function wallTimeToGridDate(wallTime: WallTime): Date | null {
   const fields = parts(wallTime);
   if (!fields) return null;
   const [year, month, day, hour, minute] = fields;
-  return new Date(Date.UTC(year, month - 1, day, hour, minute));
+  return new Date(year, month - 1, day, hour, minute);
 }
 
 export function gridDateToWallTime(date: Date): WallTime {
-  return date.toISOString().slice(0, WALL_TIME_FORMAT.length - 2);
+  return format(date, WALL_TIME_FORMAT);
 }
