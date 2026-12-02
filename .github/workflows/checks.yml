@@ -1,7 +1,4 @@
 name: Checks
-# Lint, E2E and the Docker smoke test on pull requests. release.yml also calls
-# it with push-image, so everything that ships from main has passed the same
-# checks, and the image it ships is the one the smoke test ran against.
 on:
   pull_request:
   workflow_dispatch:
@@ -16,18 +13,15 @@ on:
         description: Tags release.yml promotes the tested image to, one per line
         value: ${{ jobs.docker-build-and-push.outputs.tags }}
 
-# A newer push to a pull request cancels its older run. Other runs, such as
-# the one release.yml calls, get a group unique to the run, so nothing cancels
-# or holds back a run that may be pushing an image.
+# Runs called from release.yml get a unique group, so they are never cancelled.
 concurrency:
   group: checks-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
-# Caches are restored everywhere but only saved by pushes to the default
-# branch, that is the runs release.yml starts. Pull request cache entries are
-# not shared with other pull requests and would only evict the default branch's.
+# Caches are saved only on main: pull request entries are not shared and would
+# only evict main's.
 env:
   # Change this to upload the built image to your own organization.
   docker_tag_prefix: ghcr.io/tietokilta
