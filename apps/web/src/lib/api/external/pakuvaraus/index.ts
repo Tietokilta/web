@@ -4,6 +4,7 @@ import {
 } from "@tietokilta/pakuvaraus-client";
 import { env } from "../../../../env";
 import { type ApiResponse, err, ok } from "../helpers";
+import { dateToWallTime, wallTimeToDate } from "./time";
 
 // The API allows no cross-origin requests, so it is only called from the server.
 // Null when PAKUVARAUS_URL is not set: then every request here fails
@@ -21,9 +22,18 @@ export interface BusySlot {
   approved: boolean;
 }
 
+/** When today started in Finland. */
+function startOfToday(): Date {
+  const now = new Date();
+  const midnight = `${dateToWallTime(now).slice(0, "yyyy-MM-dd".length)}T00:00`;
+  return wallTimeToDate(midnight) ?? now;
+}
+
 /**
- * The calendar's only source of availability. To read it from somewhere else,
- * such as an iCal feed, return the same slots from here.
+ * The calendar's only source of availability: the reservations that end today
+ * or later. Earlier ones are left out, since nobody can reserve the past and
+ * the list would otherwise grow for ever. To read availability from somewhere
+ * else, such as an iCal feed, return the same slots from here.
  *
  * Not cached: a cached list is served once more after it expires, so the first
  * visitor after a quiet day would see that day's old reservations.
@@ -31,7 +41,10 @@ export interface BusySlot {
 export const fetchBusySlots = async (): Promise<ApiResponse<BusySlot[]>> => {
   if (!api) return err("pakuvaraus-fetch-fail");
   try {
-    const { data } = await api.GET("/reservations", { cache: "no-store" });
+    const { data } = await api.GET("/reservations", {
+      params: { query: { from: startOfToday().toISOString() } },
+      cache: "no-store",
+    });
     if (!data) return err("pakuvaraus-fetch-fail");
 
     return ok(
