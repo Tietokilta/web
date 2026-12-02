@@ -37,6 +37,10 @@ const en = {
       "An unknown error occurred. Please try again later.",
     "ilmomasiina-validation-failed":
       "Validation failed. Please check the form.",
+    "pakuvaraus-fetch-fail":
+      "Failed to reach the van reservation service. Please try again later.",
+    "pakuvaraus-reservation-not-found":
+      "Reservation not found. Please check the URL.",
     ilmo: {
       code: {
         BadSession: "Session has expired. Please log in again.",
@@ -133,6 +137,76 @@ const en = {
     Confirmation:
       "I confirm that the information I have provided is correct and I have checked that the pictures of the receipts are clear.",
     "Invoicer information": "Invoicer information",
+  },
+  vanreservation: {
+    Availability: "Availability",
+    timezoneNote: "All times are Finnish time.",
+    selectHelp:
+      "Click a start time in the calendar and then an end time, which can be on another day. Within one day you can also drag over the time. You can also type the times in the fields below.",
+    Loading: "Loading the reservation calendar…",
+    availabilityFailed:
+      "The reservation calendar could not be loaded. Try again in a moment.",
+    Reserved: "Reserved",
+    "Guild use": "Guild use",
+    Pending: "Pending",
+    "Pending approval": "Awaiting approval",
+    "Your selection": "Selected",
+    "Reservation time": "Reservation time",
+    Starts: "Starts",
+    Ends: "Ends",
+    overlapWarning:
+      "This time overlaps an existing reservation, so the request will probably be rejected.",
+    "Your details": "Your details",
+    "Full name": "Full name",
+    Email: "Email",
+    "Phone number": "Phone number",
+    Address: "Address",
+    internal: "The reservation is for guild use",
+    internalHelp: "For a committee or a guild event, not for your own use.",
+    usedOutsideFinland: "The van will be driven outside Finland",
+    Submit: "Send reservation request",
+    fieldError: {
+      required: "This field is required.",
+      tooLong: "This is too long.",
+      invalidEmail: "Enter a valid email address.",
+      invalidPhone: "Enter a valid phone number.",
+      invalidTime: "Enter a valid date and time.",
+      startInPast: "The start time has already passed.",
+      endBeforeStart: "The end must be after the start.",
+    },
+    formError: {
+      overlap:
+        "The van is already reserved for that time. Choose another time.",
+      validation: "Check the marked fields.",
+      unknown: "Sending the request failed. Try again in a moment.",
+    },
+    "Request sent": "Reservation request sent",
+    requestSentDescription:
+      "Request number {id} is waiting for the van manager's approval. We sent a link to {email} for viewing and cancelling the reservation.",
+    "Make another reservation": "Make another reservation",
+    status: {
+      pending: "Waiting for approval",
+      approved: "Approved",
+      cancelled: "Cancelled",
+    },
+    statusDescription: {
+      pending: "The van manager has not approved the request yet.",
+      approved: "The van manager has approved the reservation.",
+      cancelled:
+        "The reservation has been cancelled and its time is free again.",
+    },
+    "Van reservation": "Van reservation",
+    "Van reservation {id}": "Van reservation #{id}",
+    Use: "Use",
+    "Personal use": "Personal use",
+    Status: "Status",
+    "Cancel reservation": "Cancel reservation",
+    cancelConfirmation:
+      "Cancel this reservation? This cannot be undone. To change the time, cancel the reservation and make a new one.",
+    "Yes, cancel the reservation": "Yes, cancel the reservation",
+    "Keep the reservation": "Keep the reservation",
+    cancelFailed: "Cancelling failed. Try again in a moment.",
+    "To van reservation": "To van reservation",
   },
   ilmomasiina: {
     form: {
@@ -267,12 +341,15 @@ const en = {
     "Page not found": "Page not found",
     "Event not found": "Event not found",
     "Sign up not found": "Sign up not found",
+    "Reservation not found": "Reservation not found",
     pageNotFoundDescription:
       "Page not found. Check the URL or return to the front page.",
     eventNotFoundDescription:
       "Event not found. Check the URL or return to the event list.",
     signupNotFoundDescription:
       "Sign up not found or the edit token was invalid. Check the URL or return to the event list.",
+    reservationNotFoundDescription:
+      "Reservation not found. Check the link in your confirmation email.",
   },
   weeklyNewsletter: {
     "AYY & Aalto": "AYY & Aalto",

@@ -10,6 +10,7 @@ import {
   ExternalLinkIcon,
 } from "@tietokilta/ui";
 import { PartnerLogos } from "@components/partner-logos";
+import { localizeHref, type Locale } from "@i18n/routing";
 import type {
   LinkRowBlock,
   MainNavigationItem,
@@ -22,8 +23,10 @@ import { Link } from "./link";
 
 function NavigationLink({
   pageOrTopic,
+  locale,
 }: {
   pageOrTopic: MainNavigationItem[number];
+  locale: Locale;
 }) {
   if (pageOrTopic.type === "page") {
     const page = pageOrTopic.pageConfig?.page as Page;
@@ -77,7 +80,10 @@ function NavigationLink({
                   className="my-3 flex w-full items-center justify-start gap-2"
                   variant="outlineLink"
                 >
-                  <Link href={externalLink.href} target="_blank">
+                  <Link
+                    href={localizeHref(externalLink.href, locale)}
+                    target="_blank"
+                  >
                     <RenderIcon className="size-6" name={externalLink.icon} />
                     <span>{externalLink.title}</span>
                     <ExternalLinkIcon className="size-4" />
@@ -94,10 +100,12 @@ function NavigationLink({
 
 export function LinkList({
   links,
+  locale,
   footerLinks,
   footerSponsors,
 }: {
   links: MainNavigationItem;
+  locale: Locale;
   footerLinks: LinkRowBlock[];
   footerSponsors: PartnersRowBlock[];
 }) {
@@ -106,7 +114,7 @@ export function LinkList({
       <ul className="mt-6 flex flex-col gap-6 p-4">
         {links.map((pageOrTopic) => (
           <li key={pageOrTopic.id}>
-            <NavigationLink pageOrTopic={pageOrTopic} />
+            <NavigationLink pageOrTopic={pageOrTopic} locale={locale} />
           </li>
         ))}
       </ul>

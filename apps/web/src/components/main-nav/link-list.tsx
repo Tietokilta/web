@@ -13,6 +13,8 @@ import {
 import NextLink, { type LinkProps } from "next/link";
 import { usePathname } from "next/navigation";
 import { Fragment, type HTMLProps } from "react";
+import { localizeHref } from "@i18n/routing";
+import { usePathnameLocale } from "@lib/use-pathname-locale";
 import type { MainNavigationItem, Page, Topic } from "@payload-types";
 import { cn } from "../../lib/utils";
 
@@ -39,6 +41,8 @@ function NavigationLink({
 }: {
   pageOrTopic: MainNavigationItem[number];
 }) {
+  const locale = usePathnameLocale();
+
   if (pageOrTopic.type === "page") {
     const localisedPath =
       (pageOrTopic.pageConfig?.page as Page | undefined)?.path ?? "#broken";
@@ -124,7 +128,7 @@ function NavigationLink({
                       variant="outlineLink"
                     >
                       <Link
-                        href={externalLink.href}
+                        href={localizeHref(externalLink.href, locale)}
                         target="_blank"
                         className="flex justify-between gap-1"
                       >

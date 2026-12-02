@@ -14,6 +14,7 @@ import {
 } from "testcontainers";
 import { admin } from "./fixtures";
 import { startFakeIlmomasiina } from "./ilmomasiina";
+import { startFakePakuvaraus } from "./pakuvaraus";
 
 // Renovate keeps these current, and moves mongo together with docker-compose.yml
 // renovate: datasource=docker
@@ -43,6 +44,7 @@ export default async function setup() {
   const containers: StartedTestContainer[] = [];
   let server: ChildProcess | undefined;
   let ilmomasiina: Server | undefined;
+  let pakuvaraus: Server | undefined;
   let webLogs = "";
 
   async function cleanup() {
@@ -66,6 +68,7 @@ export default async function setup() {
       );
     } finally {
       ilmomasiina?.close();
+      pakuvaraus?.close();
       await stopContainers(containers);
     }
   }
@@ -187,6 +190,8 @@ export default async function setup() {
 
     const fakeIlmomasiina = await startFakeIlmomasiina();
     ilmomasiina = fakeIlmomasiina.server;
+    const fakePakuvaraus = await startFakePakuvaraus();
+    pakuvaraus = fakePakuvaraus.server;
 
     const blobEndpoint = `http://${azurite.getHost()}:${azurite.getMappedPort(10000)}`;
     const port = await availablePort();
@@ -208,6 +213,7 @@ export default async function setup() {
       AZURE_STORAGE_ACCOUNT_BASEURL: `${blobEndpoint}/ci/ci-e2e`,
       AZURE_STORAGE_ALLOW_CONTAINER_CREATE: "true",
       NEXT_PUBLIC_ILMOMASIINA_URL: fakeIlmomasiina.url,
+      PAKUVARAUS_URL: fakePakuvaraus.url,
     };
 
     const webDirectory = path.join(repoRoot, "apps/web");

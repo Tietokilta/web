@@ -38,6 +38,10 @@ const fi = {
     "ilmomasiina-unknown-error":
       "Ilmomasiinassa tapahtui virhe. Yritä myöhemmin uudelleen.",
     "ilmomasiina-validation-failed": "Validointi epäonnistui. Tarkista lomake.",
+    "pakuvaraus-fetch-fail":
+      "Pakuvarauspalveluun ei saatu yhteyttä. Yritä myöhemmin uudelleen.",
+    "pakuvaraus-reservation-not-found":
+      "Varausta ei löytynyt. Tarkista osoite.",
     ilmo: {
       code: {
         BadSession: "Istunto on vanhentunut. Kirjaudu uudelleen.",
@@ -133,6 +137,76 @@ const fi = {
     Confirmation:
       "Vakuutan antamani tiedot oikeiksi ja olen tarkistanut, että kuvat kuiteista ovat selkeitä.",
     "Invoicer information": "Laskuttajan tiedot",
+  },
+  vanreservation: {
+    Availability: "Varaustilanne",
+    timezoneNote: "Kaikki ajat ovat Suomen aikaa.",
+    selectHelp:
+      "Napsauta kalenterista alkamisaikaa ja sitten päättymisaikaa, joka voi olla myös toisena päivänä. Saman päivän sisällä voit myös maalata ajan. Ajat voi kirjoittaa myös alla oleviin kenttiin.",
+    Loading: "Ladataan varauskalenteria…",
+    availabilityFailed:
+      "Varauskalenterin lataaminen epäonnistui. Yritä hetken kuluttua uudelleen.",
+    Reserved: "Varattu",
+    "Guild use": "Killan käyttö",
+    Pending: "Odottaa",
+    "Pending approval": "Odottaa vahvistusta",
+    "Your selection": "Valittu",
+    "Reservation time": "Varauksen aika",
+    Starts: "Alkaa",
+    Ends: "Päättyy",
+    overlapWarning:
+      "Aika menee päällekkäin toisen varauksen kanssa, joten pyyntö todennäköisesti hylätään.",
+    "Your details": "Omat tiedot",
+    "Full name": "Koko nimi",
+    Email: "Sähköposti",
+    "Phone number": "Puhelinnumero",
+    Address: "Osoite",
+    internal: "Varaus on killan käyttöön",
+    internalHelp:
+      "Toimikunnan tai killan tapahtuman käyttöön, ei omaan käyttöösi.",
+    usedOutsideFinland: "Pakulla ajetaan Suomen ulkopuolella",
+    Submit: "Lähetä varauspyyntö",
+    fieldError: {
+      required: "Tämä kenttä on pakollinen.",
+      tooLong: "Teksti on liian pitkä.",
+      invalidEmail: "Anna kelvollinen sähköpostiosoite.",
+      invalidPhone: "Anna kelvollinen puhelinnumero.",
+      invalidTime: "Anna kelvollinen päivämäärä ja kellonaika.",
+      startInPast: "Alkamisaika on jo mennyt.",
+      endBeforeStart: "Päättymisajan pitää olla alkamisajan jälkeen.",
+    },
+    formError: {
+      overlap: "Paku on jo varattu tuolle ajalle. Valitse toinen aika.",
+      validation: "Tarkista merkityt kentät.",
+      unknown:
+        "Pyynnön lähettäminen epäonnistui. Yritä hetken kuluttua uudelleen.",
+    },
+    "Request sent": "Varauspyyntö lähetetty",
+    requestSentDescription:
+      "Pyyntö numero {id} odottaa pakuvastaavan hyväksyntää. Lähetimme osoitteeseen {email} linkin, jolla voit katsoa ja perua varauksen.",
+    "Make another reservation": "Tee toinen varaus",
+    status: {
+      pending: "Odottaa hyväksyntää",
+      approved: "Hyväksytty",
+      cancelled: "Peruttu",
+    },
+    statusDescription: {
+      pending: "Pakuvastaava ei ole vielä hyväksynyt pyyntöä.",
+      approved: "Pakuvastaava on hyväksynyt varauksen.",
+      cancelled: "Varaus on peruttu, ja sen aika on taas vapaa.",
+    },
+    "Van reservation": "Pakuvaraus",
+    "Van reservation {id}": "Pakuvaraus #{id}",
+    Use: "Käyttö",
+    "Personal use": "Oma käyttö",
+    Status: "Tila",
+    "Cancel reservation": "Peru varaus",
+    cancelConfirmation:
+      "Perutaanko varaus? Perumista ei voi kumota. Jos haluat muuttaa aikaa, peru varaus ja tee uusi.",
+    "Yes, cancel the reservation": "Kyllä, peru varaus",
+    "Keep the reservation": "Säilytä varaus",
+    cancelFailed: "Peruminen epäonnistui. Yritä hetken kuluttua uudelleen.",
+    "To van reservation": "Pakuvaraukseen",
   },
   ilmomasiina: {
     form: {
@@ -268,12 +342,15 @@ const fi = {
     "Page not found": "Sivua ei löytynyt",
     "Event not found": "Tapahtumaa ei löytynyt",
     "Sign up not found": "Ilmoit­tau­tumista ei löytynyt",
+    "Reservation not found": "Varausta ei löytynyt",
     pageNotFoundDescription:
       "Sivua ei löytynyt. Tarkista osoite tai palaa etusivulle.",
     eventNotFoundDescription:
       "Tapahtumaa ei löytynyt. Tarkista osoite tai palaa tapahtumalistaukseen.",
     signupNotFoundDescription:
       "Ilmoittautumista ei löytynyt tai muokkaustunniste oli väärin. Tarkista osoite tai palaa tapahtumalistaukseen.",
+    reservationNotFoundDescription:
+      "Varausta ei löytynyt. Tarkista vahvistusviestissä oleva linkki.",
   },
   weeklyNewsletter: {
     "AYY & Aalto": "AYY & Aalto",

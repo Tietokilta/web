@@ -78,6 +78,7 @@ export async function MobileNav({
             <LinkList
               footerLinks={footerLinks}
               links={links}
+              locale={locale}
               footerSponsors={footerSponsors}
             />
           </nav>
