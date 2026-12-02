@@ -26,7 +26,6 @@ interface NewsletterEmailProps {
 export function Newsletter({
   newsletter,
   locale,
-  PUBLIC_LEGACY_URL,
   PUBLIC_FRONTEND_URL,
 }: NewsletterEmailProps): React.ReactElement {
   const t = {
@@ -154,6 +153,7 @@ export function Newsletter({
           .filter((c) => c.newsItems.length > 0)
           .map((category, index) => (
             <NewsletterCategory
+              key={category.title}
               title={category.title}
               newsItems={category.newsItems}
               locale={locale}

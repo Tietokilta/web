@@ -379,7 +379,7 @@ function InvoiceGeneratorContent({ costPools }: { costPools: CostPool[] }) {
         totalSize += value.size;
       } else {
         // Add string value size
-        totalSize += new Blob([value.toString()]).size;
+        totalSize += new Blob([value]).size;
       }
     });
     return totalSize;

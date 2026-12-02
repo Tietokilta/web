@@ -2,8 +2,6 @@
 /* eslint-disable @typescript-eslint/restrict-template-expressions -- Allow string concatenation for logging */
 import payload, { type PayloadHandler } from "payload";
 import { signedIn } from "../access/signed-in";
-import { type CommitteeMembersSlug } from "../collections/committees/committee-members";
-import { type MediaSlug } from "../collections/media";
 
 export const linkCommitteePhotos: PayloadHandler = async (req) => {
   if (!signedIn({ req }) || !req.user) {
@@ -18,7 +16,7 @@ export const linkCommitteePhotos: PayloadHandler = async (req) => {
   }
 
   const committeeMembers = await payload.find({
-    collection: "committee-members" as CommitteeMembersSlug,
+    collection: "committee-members",
     where: {
       guildYear: {
         equals: year,
@@ -45,7 +43,7 @@ export const linkCommitteePhotos: PayloadHandler = async (req) => {
     const lastName = formatName(name[1]);
     const filename = `${firstName}_${lastName}_${year}.jpg`;
     const pictures = await payload.find({
-      collection: "media" as MediaSlug,
+      collection: "media",
       where: {
         filename: {
           equals: filename,
@@ -60,7 +58,7 @@ export const linkCommitteePhotos: PayloadHandler = async (req) => {
     }
     console.log(`Linking ${filename} to ${committeeMember.name}`);
     await payload.update({
-      collection: "committee-members" as CommitteeMembersSlug,
+      collection: "committee-members",
       id: committeeMember.id,
       data: {
         photo: picture.id,

@@ -1,6 +1,5 @@
 import payload, { type PayloadHandler, type File } from "payload";
 import { signedIn } from "../access/signed-in";
-import type { MediaSlug } from "../collections/media";
 
 export const mediaImportController: PayloadHandler = async (req) => {
   if (!signedIn({ req }) || !req.user) {
@@ -29,7 +28,7 @@ export const mediaImportController: PayloadHandler = async (req) => {
 
   // Save the image to the database
   await payload.create({
-    collection: "media" as MediaSlug,
+    collection: "media",
     data: {
       alt,
       photographer,

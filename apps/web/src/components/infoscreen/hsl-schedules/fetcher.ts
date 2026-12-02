@@ -94,7 +94,7 @@ const getData = async (stop: string) => {
   }
 };
 
-export async function HSLSchedules() {
+export async function fetchHSLSchedules() {
   noStore();
   noteClientAccess();
 

@@ -275,12 +275,12 @@ function Form({
   // Form submission handler that doesn't reset the form
   // https://github.com/facebook/react/issues/29034#issuecomment-2143595195
   // Similar is implemented for the invoice-generator in PR #652
-  const handleSubmit = (event: FormEvent) => {
-    if (!(event.target instanceof HTMLFormElement))
+  const handleSubmit = (submitEvent: FormEvent) => {
+    if (!(submitEvent.target instanceof HTMLFormElement))
       throw new Error("Form submission event target is not a form element");
 
-    event.preventDefault();
-    const formData = new FormData(event.target);
+    submitEvent.preventDefault();
+    const formData = new FormData(submitEvent.target);
     startTransition(() => {
       formAction(formData);
     });

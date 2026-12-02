@@ -30,7 +30,7 @@ const getFormattedPath = async (
       { data },
       "Could not format page path: missing slug or localization config",
     );
-    return;
+    return undefined;
   }
 
   const availableLocales = req.payload.config.localization.localeCodes;
@@ -100,8 +100,8 @@ const formatPath: FieldHook<
       collection: "pages",
       limit: 5,
       pagination: false,
-      where: {
-        ...(typeof formattedPath === "string"
+      where:
+        typeof formattedPath === "string"
           ? {
               [`path.${reqLocale}`]: { equals: formattedPath },
             }
@@ -109,8 +109,7 @@ const formatPath: FieldHook<
               or: Object.entries(formattedPath).map(([locale, path]) => ({
                 [`path.${locale}`]: { equals: path },
               })),
-            }),
-      },
+            },
       locale: req.locale,
     })
   ).docs;

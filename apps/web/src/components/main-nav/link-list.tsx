@@ -42,6 +42,7 @@ function NavigationLink({
   if (pageOrTopic.type === "page") {
     const localisedPath =
       (pageOrTopic.pageConfig?.page as Page | undefined)?.path ?? "#broken";
+    const page = pageOrTopic.pageConfig?.page as Page;
     return (
       <div className="group/link relative flex h-20 items-center justify-center">
         <Link
@@ -52,9 +53,9 @@ function NavigationLink({
           )}
           href={localisedPath}
         >
-          {(pageOrTopic.pageConfig?.page as Page).title}
+          {page.title}
         </Link>
-        {!!(pageOrTopic.pageConfig?.page as Page).icon && (
+        {!!page.icon && (
           <span
             aria-hidden="true"
             className="absolute inset-0 flex items-center justify-center"
@@ -64,7 +65,7 @@ function NavigationLink({
               height={80}
               aria-hidden="true"
               className="z-0 opacity-0 transition-opacity duration-300 group-hover/link:opacity-15"
-              name={(pageOrTopic.pageConfig?.page as Page).icon ?? "HelpCircle"}
+              name={page.icon ?? "HelpCircle"}
             />
           </span>
         )}
@@ -72,14 +73,13 @@ function NavigationLink({
     );
   }
 
+  const topic = pageOrTopic.topicConfig?.topic as Topic;
   return (
     <>
       <div className="group/link relative flex h-20 items-center justify-center">
         <NavigationMenuTrigger className={fluidPaddingClassName}>
-          <span className="hover:underline">
-            {(pageOrTopic.topicConfig?.topic as Topic).title}
-          </span>
-          {!!(pageOrTopic.topicConfig?.topic as Topic).icon && (
+          <span className="hover:underline">{topic.title}</span>
+          {!!topic.icon && (
             <span
               aria-hidden="true"
               className="absolute inset-0 flex items-center justify-center"
@@ -89,9 +89,7 @@ function NavigationLink({
                 height={100}
                 aria-hidden="true"
                 className="z-0 opacity-0 transition-opacity duration-300 group-hover/link:opacity-30"
-                name={
-                  (pageOrTopic.topicConfig?.topic as Topic).icon ?? "HelpCircle"
-                }
+                name={topic.icon ?? "HelpCircle"}
               />
             </span>
           )}
