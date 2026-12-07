@@ -39,8 +39,18 @@
     "SKIP_ENV_VALIDATION"
   ],
   "tasks": {
+    "analyze": {
+      "dependsOn": ["^build", "codegen"],
+      "cache": false,
+      "persistent": true
+    },
     "build": {
       "dependsOn": ["^build", "codegen"],
+      "persistent": false
+    },
+    "build:analyze": {
+      "dependsOn": ["^build", "codegen"],
+      "cache": false,
       "persistent": false
     },
     "codegen": {
