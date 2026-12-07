@@ -27,6 +27,7 @@ const nextConfig = {
     ],
   },
   reactStrictMode: true,
+  reactCompiler: true,
   poweredByHeader: false,
   // Caps how long shared caches may serve stale pages (stale-while-revalidate)
   expireTime: 3600,
@@ -37,7 +38,12 @@ const nextConfig = {
   },
   transpilePackages: ["@t3-oss/env-nextjs", "@t3-oss/env-core"],
   experimental: {
-    turbopackFileSystemCacheForDev: true,
+    // Process /_next/image in isolated, seccomp-sandboxed Rust workers instead of in-process libvips
+    imgOptSafeMode: true,
+    // Run the React Compiler natively inside Turbopack without Babel
+    turbopackRustReactCompiler: true,
+    // Seed new git worktrees' Turbopack cache from the main checkout when available
+    turbopackSeedCacheFromWorktree: true,
   },
   typescript: {
     ignoreBuildErrors: true,

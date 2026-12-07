@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "analyze": "next analyze",
     "build": "next build",
+    "build:analyze": "next build --analyze",
     "clean": "rm -rf .next",
     "codegen": "pnpm generate:importmap && pnpm generate:types",
     "dev": "next dev",
