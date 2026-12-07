@@ -25,6 +25,7 @@ export default defineConfig({
       testMatch: [
         "cache.spec.ts",
         "calendar.spec.ts",
+        "files.spec.ts",
         "headers.spec.ts",
         "payload.spec.ts",
       ],
