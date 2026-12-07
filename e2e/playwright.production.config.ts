@@ -3,6 +3,8 @@ import { defineConfig, devices } from "@playwright/test";
 // Checks the deployed site through Cloudflare, so it does not start the app.
 export default defineConfig({
   testDir: ".",
+  fullyParallel: true,
+  workers: process.env.CI ? 4 : undefined,
   forbidOnly: !!process.env.CI,
   reporter: [["list"]],
   use: {

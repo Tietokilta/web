@@ -17,17 +17,7 @@ async function getTwice(
   return [first, second] as const;
 }
 
-for (const path of [cmsPage, "/fi"]) {
-  test(`${path} is served from the edge cache`, async ({ request }) => {
-    const [, second] = await getTwice(request, fresh(path));
-
-    expect(second.status()).toBe(200);
-    expect(second.headers()["cf-cache-status"]).toBe("HIT");
-    // The edge must keep the headers the app sent
-    expectSecurityHeaders(second.headers());
-  });
-}
-
+// Run first so its 61 s TTL wait overlaps with the rest of the suite.
 test("the edge refreshes a cached page within a minute", async ({
   request,
 }) => {
@@ -41,6 +31,17 @@ test("the edge refreshes a cached page within a minute", async ({
     expect(Number(later.headers()["age"])).toBeLessThanOrEqual(60);
   }
 });
+
+for (const path of [cmsPage, "/fi"]) {
+  test(`${path} is served from the edge cache`, async ({ request }) => {
+    const [, second] = await getTwice(request, fresh(path));
+
+    expect(second.status()).toBe(200);
+    expect(second.headers()["cf-cache-status"]).toBe("HIT");
+    // The edge must keep the headers the app sent
+    expectSecurityHeaders(second.headers());
+  });
+}
 
 for (const path of [
   "/",
@@ -100,9 +101,11 @@ test("assets referenced by a cached page exist", async ({ request }) => {
   ];
   expect(assets.length).toBeGreaterThan(0);
 
-  for (const asset of assets) {
-    expect((await request.get(asset)).status(), asset).toBe(200);
-  }
+  await Promise.all(
+    assets.map(async (asset) => {
+      expect((await request.get(asset)).status(), asset).toBe(200);
+    }),
+  );
 });
 
 test("optimized images are cached at the edge once per format", async ({
