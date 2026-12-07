@@ -1,16 +1,7 @@
 "use client";
 
 import "../../custom-pages/event-calendar.css";
-import {
-  format,
-  getDay,
-  isSameDay,
-  startOfDay,
-  startOfHour,
-  startOfWeek,
-} from "date-fns";
-import { enUS } from "date-fns/locale/en-US";
-import { fi } from "date-fns/locale/fi";
+import { format, isSameDay, startOfDay, startOfHour } from "date-fns";
 import { useState } from "react";
 import {
   Calendar,
@@ -18,7 +9,6 @@ import {
   type SlotInfo,
   type View,
   Views,
-  dateFnsLocalizer,
 } from "react-big-calendar";
 import type { BusySlot } from "../../lib/api/external/pakuvaraus";
 import {
@@ -29,6 +19,11 @@ import {
   wallTimeToGridDate,
 } from "../../lib/api/external/pakuvaraus/time";
 import { useLocale, useTranslations } from "../../locales/client";
+import {
+  WeekHeader,
+  calendarFormats,
+  calendarLocalizer,
+} from "../calendar-config";
 
 type SlotKind = "reserved" | "guild" | "pending" | "selection";
 
@@ -75,14 +70,6 @@ function slotKind(slot: BusySlot): SlotKind {
 const STEP_MINUTES = 30;
 const MINUTE = 60_000;
 
-// The same localizer as the events calendar has, with weeks from Monday
-const localizer = dateFnsLocalizer({
-  format,
-  startOfWeek: (date: Date) => startOfWeek(date, { weekStartsOn: 1 }),
-  getDay,
-  locales: { en: enUS, fi },
-});
-
 const scrollToTime = new Date(1970, 0, 1, 8);
 
 // The calendar is given Finnish clock times as times of the browser's own zone
@@ -115,6 +102,7 @@ const time = (date: Date) =>
   format(new Date(Math.ceil(date.getTime() / MINUTE) * MINUTE), "HH:mm");
 
 const formats: Formats = {
+  ...calendarFormats,
   timeGutterFormat: "HH:mm",
   eventTimeRangeFormat: ({ start, end }) => `${time(start)} – ${time(end)}`,
   eventTimeRangeStartFormat: ({ start }) => `${time(start)} –`,
@@ -201,9 +189,10 @@ export default function AvailabilityCalendar({
 
   return (
     <Calendar<CalendarSlot>
-      localizer={localizer}
+      localizer={calendarLocalizer}
       culture={locale}
       formats={formats}
+      components={{ week: { header: WeekHeader } }}
       messages={{
         week: tCalendar("Week"),
         day: tCalendar("Day"),

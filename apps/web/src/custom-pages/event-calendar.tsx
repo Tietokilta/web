@@ -5,9 +5,7 @@ import {
   type UserEventListItem,
 } from "@tietokilta/ilmomasiina-models";
 import "./event-calendar.css";
-import { format, parse, startOfWeek, getDay, endOfDay } from "date-fns";
-import { enUS } from "date-fns/locale/en-US";
-import { fi as fin } from "date-fns/locale/fi";
+import { endOfDay } from "date-fns";
 import Link from "next/link";
 import { useState, useCallback } from "react";
 import {
@@ -16,8 +14,12 @@ import {
   type Event,
   type EventProps,
   Views,
-  dateFnsLocalizer,
 } from "react-big-calendar";
+import {
+  WeekHeader,
+  calendarFormats,
+  calendarLocalizer,
+} from "../components/calendar-config";
 import { useTranslations, useLocale } from "../locales/client";
 import type { Locale } from "../locales/server";
 
@@ -112,21 +114,6 @@ function EventCalendar({
     today: t("Today"),
   };
 
-  const locales = {
-    en: enUS,
-    fi: fin,
-  };
-
-  const localizer = dateFnsLocalizer({
-    format,
-    parse,
-    startOfWeek: () => {
-      return startOfWeek(new Date(), { weekStartsOn: 1 });
-    },
-    getDay,
-    locales,
-  });
-
   // State hooks that fix React strict mode functionality
   // See: https://github.com/vercel/next.js/issues/56206
   const [view, setView] = useState<View>(Views.MONTH);
@@ -157,7 +144,8 @@ function EventCalendar({
       defaultView={Views.MONTH}
       views={["month", "week", "day"]}
       onNavigate={onNavigate}
-      localizer={localizer}
+      localizer={calendarLocalizer}
+      formats={calendarFormats}
       showMultiDayTimes
       date={date}
       components={{
@@ -166,6 +154,7 @@ function EventCalendar({
         },
         week: {
           event: EventElement,
+          header: WeekHeader,
         },
         month: {
           event: EventElement,
