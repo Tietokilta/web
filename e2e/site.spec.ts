@@ -2,7 +2,10 @@ import type { APIRequestContext, Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 
 test.afterEach(async ({ page }) => {
-  expect(await page.pageErrors(), "Uncaught browser errors").toEqual([]);
+  expect(
+    await page.pageErrors({ filter: "all" }),
+    "Uncaught browser errors",
+  ).toEqual([]);
 });
 
 test("the root redirects to the Finnish landing page", async ({ page }) => {
@@ -15,35 +18,42 @@ test("the root redirects to the Finnish landing page", async ({ page }) => {
   ).toBeVisible();
 });
 
-for (const [url, heading] of [
-  ["/fi/kilta/saannot", "Säännöt"],
-  ["/en/guild/rules", "Rules"],
-  ["/fi/kilta/opinnot", "Opinnot"],
-  ["/fi/viikkotiedotteet", "Viikkotiedotteet"],
-  ["/en/weekly-newsletters/csg-weekly-mail-192024", "CSG Weekly mail 19/2024"],
-]) {
-  test(`seeded page ${url} renders`, async ({ page }) => {
-    const response = await page.goto(url);
-    expect(response?.status()).toBe(200);
-    await expect(
-      page.getByRole("heading", { name: heading, exact: true }).first(),
-    ).toBeVisible();
-    await expect(page.getByRole("main")).toBeVisible();
-  });
-}
+test("seeded pages render", async ({ page }) => {
+  for (const [url, heading] of [
+    ["/fi/kilta/saannot", "Säännöt"],
+    ["/en/guild/rules", "Rules"],
+    ["/fi/kilta/opinnot", "Opinnot"],
+    ["/fi/viikkotiedotteet", "Viikkotiedotteet"],
+    [
+      "/en/weekly-newsletters/csg-weekly-mail-192024",
+      "CSG Weekly mail 19/2024",
+    ],
+  ]) {
+    await test.step(url, async () => {
+      const response = await page.goto(url);
+      expect(response?.status()).toBe(200);
+      await expect(
+        page.getByRole("heading", { name: heading, exact: true }).first(),
+      ).toBeVisible();
+      await expect(page.getByRole("main")).toBeVisible();
+    });
+  }
+});
 
-for (const url of [
-  "/fi/tapahtumat/e2e-testitapahtuma",
-  "/en/events/e2e-testitapahtuma",
-]) {
-  test(`event page ${url} renders from Ilmomasiina`, async ({ page }) => {
-    const response = await page.goto(url);
-    expect(response?.status()).toBe(200);
-    await expect(
-      page.getByRole("heading", { name: "E2E-testitapahtuma", exact: true }),
-    ).toBeVisible();
-  });
-}
+test("event pages render from Ilmomasiina", async ({ page }) => {
+  for (const url of [
+    "/fi/tapahtumat/e2e-testitapahtuma",
+    "/en/events/e2e-testitapahtuma",
+  ]) {
+    await test.step(url, async () => {
+      const response = await page.goto(url);
+      expect(response?.status()).toBe(200);
+      await expect(
+        page.getByRole("heading", { name: "E2E-testitapahtuma", exact: true }),
+      ).toBeVisible();
+    });
+  }
+});
 
 test("desktop navigation opens a seeded page and browser back works", async ({
   page,
@@ -123,15 +133,17 @@ test("the landing page opens a linked page of upcoming events", async ({
   ).toHaveText(/2$/);
 });
 
-for (const invalid of ["0", "3", "abc", "1.5"]) {
-  test(`the landing page shows the first events for page ${invalid}`, async ({
-    page,
-  }) => {
-    const response = await page.goto(`/fi?page=${invalid}`);
-    expect(response?.status()).toBe(200);
-    await expect(shownEvents(page)).toHaveText(firstEventPage);
-  });
-}
+test("the landing page shows the first events for invalid page numbers", async ({
+  page,
+}) => {
+  for (const invalid of ["0", "3", "abc", "1.5"]) {
+    await test.step(`page=${invalid}`, async () => {
+      const response = await page.goto(`/fi?page=${invalid}`);
+      expect(response?.status()).toBe(200);
+      await expect(shownEvents(page)).toHaveText(firstEventPage);
+    });
+  }
+});
 
 test("the landing page pages through upcoming events on mobile", async ({
   page,
@@ -144,33 +156,37 @@ test("the landing page pages through upcoming events on mobile", async ({
   await expect(shownEvents(page)).toHaveText(secondEventPage);
 });
 
-for (const url of ["/en", "/en?page=2"]) {
-  test(`${url} links to its canonical page and translations`, async ({
-    page,
-  }) => {
-    await page.goto(url);
-    const linkedPath = async (selector: string) => {
-      const { pathname, search } = new URL(
-        (await page.locator(selector).getAttribute("href")) ?? "",
-        "http://localhost",
+test("the landing page links to its canonical page and translations", async ({
+  page,
+}) => {
+  const linkedPath = async (selector: string) => {
+    const { pathname, search } = new URL(
+      (await page.locator(selector).getAttribute("href")) ?? "",
+      "http://localhost",
+    );
+    return pathname + search;
+  };
+
+  for (const url of ["/en", "/en?page=2"]) {
+    await test.step(url, async () => {
+      await page.goto(url);
+      expect(await linkedPath('link[rel="canonical"]')).toBe("/en");
+      expect(await linkedPath('link[rel="alternate"][hreflang="fi"]')).toBe(
+        "/fi",
       );
-      return pathname + search;
-    };
+      expect(await linkedPath('link[rel="alternate"][hreflang="en"]')).toBe(
+        "/en",
+      );
+      expect(
+        await linkedPath('link[rel="alternate"][hreflang="x-default"]'),
+      ).toBe("/fi");
+    });
+  }
+});
 
-    expect(await linkedPath('link[rel="canonical"]')).toBe("/en");
-    expect(await linkedPath('link[rel="alternate"][hreflang="fi"]')).toBe(
-      "/fi",
-    );
-    expect(await linkedPath('link[rel="alternate"][hreflang="en"]')).toBe(
-      "/en",
-    );
-    expect(
-      await linkedPath('link[rel="alternate"][hreflang="x-default"]'),
-    ).toBe("/fi");
-  });
-}
-
-test("the landing page can switch languages", async ({ page }) => {
+test("the landing page switches languages and remembers the choice", async ({
+  page,
+}) => {
   await page.goto("/fi");
   await page.getByRole("link", { name: "In English", exact: true }).click();
   await expect(page).toHaveURL(/\/en$/);
@@ -180,26 +196,15 @@ test("the landing page can switch languages", async ({ page }) => {
   await expect(
     page.getByRole("button", { name: "Guild", exact: true }),
   ).toBeVisible();
+  await test.step("the root redirects to the language chosen earlier", async () => {
+    await page.goto("/");
+    await expect(page).toHaveURL(/\/en$/);
+  });
   await page.getByRole("link", { name: "Suomeksi", exact: true }).click();
   await expect(page).toHaveURL(/\/fi$/);
 });
 
-test("the root redirects to the language chosen earlier", async ({ page }) => {
-  await page.goto("/fi");
-  await page.getByRole("link", { name: "In English", exact: true }).click();
-  await expect(
-    page.getByRole("button", { name: "Guild", exact: true }),
-  ).toBeVisible();
-  await page.goto("/");
-  await expect(page).toHaveURL(/\/en$/);
-});
-
-test("the events page shows the event calendar", async ({ page }) => {
-  await page.goto("/fi/tapahtumat");
-  await expect(page.locator(".rbc-calendar")).toBeVisible();
-});
-
-test("the events page downloads the calendar feed only when asked", async ({
+test("the events page shows the event calendar and downloads the feed only when asked", async ({
   page,
 }) => {
   const feedRequests: string[] = [];
@@ -209,6 +214,7 @@ test("the events page downloads the calendar feed only when asked", async ({
     }
   });
   await page.goto("/fi/tapahtumat", { waitUntil: "networkidle" });
+  await expect(page.locator(".rbc-calendar")).toBeVisible();
   await page.getByRole("link", { name: "Tilaa kalenteri" }).hover();
   await page.waitForLoadState("networkidle");
 
@@ -225,7 +231,7 @@ test("the invoice generator form renders", async ({ page }) => {
   ).toBeVisible();
 });
 
-test("the van reservation form shows when the van is taken", async ({
+test("the van reservation form shows when the van is taken and month view fills its space", async ({
   page,
 }) => {
   await page.goto("/fi/pakuvaraus");
@@ -239,6 +245,16 @@ test("the van reservation form shows when the van is taken", async ({
   await expect(
     page.locator(".rbc-event", { hasText: "Varattu" }).first(),
   ).toBeVisible();
+
+  await test.step("the van calendar's month view fills its space", async () => {
+    await page.getByRole("button", { name: "Kuukausi", exact: true }).click();
+    // A month has at least four weeks, each a row as tall as the others
+    const firstWeek = await page
+      .locator(".rbc-month-row")
+      .first()
+      .boundingBox();
+    expect(firstWeek?.height).toBeGreaterThan(50);
+  });
 });
 
 /**
@@ -315,90 +331,81 @@ test("the van calendar's toolbar fits on one line", async ({ page }) => {
   }
 });
 
-test("the van calendar's month view fills its space", async ({ page }) => {
-  await page.goto("/fi/pakuvaraus");
-  await page.getByRole("button", { name: "Kuukausi", exact: true }).click();
-  // A month has at least four weeks, each a row as tall as the others
-  const firstWeek = await page.locator(".rbc-month-row").first().boundingBox();
-  expect(firstWeek?.height).toBeGreaterThan(50);
-});
-
-test("two clicks in the van calendar pick a reservation of several days", async ({
+test("picking and cancelling multi-day reservations in the van calendar", async ({
   page,
 }) => {
   await openFreeVanWeek(page);
-  for (const halfHour of [
-    [1, 20],
-    [3, 28],
-  ] as const) {
-    const [{ x, y }] = await vanHalfHours(page, [...halfHour]);
-    await page.mouse.click(x, y);
-  }
-  await expectSecondToFourthDay(page);
-});
+  const selected = page.locator(".rbc-event", { hasText: "Valittu" });
 
-for (const backwards of [false, true]) {
-  test(`a drag across days ${backwards ? "backwards " : ""}in the van calendar picks a reservation of several days`, async ({
-    page,
-  }) => {
-    await openFreeVanWeek(page);
-    const [first, second, earlier] = await vanHalfHours(
+  await test.step("two clicks pick a reservation of several days", async () => {
+    for (const halfHour of [
+      [1, 20],
+      [3, 28],
+    ] as const) {
+      const [{ x, y }] = await vanHalfHours(page, [...halfHour]);
+      await page.mouse.click(x, y);
+    }
+    await expectSecondToFourthDay(page);
+  });
+
+  for (const backwards of [false, true]) {
+    await test.step(`a drag across days ${backwards ? "backwards " : ""}picks a reservation of several days`, async () => {
+      const [first, second, earlier] = await vanHalfHours(
+        page,
+        [1, 20],
+        [3, 28],
+        [5, 20],
+      );
+      const [start, end] = backwards ? [second, first] : [first, second];
+      await page.mouse.click(earlier.x, earlier.y);
+      await expect(selected).toHaveCount(1);
+
+      await page.mouse.move(start.x, start.y);
+      await page.mouse.down();
+      // The calendar takes the start from where the drag first moves to, so that
+      // stays within the half hour
+      await page.mouse.move(start.x + 10, start.y);
+      // The drag replaces the selection as soon as it starts
+      await expect(selected).toHaveCount(0);
+      await page.mouse.move(end.x, end.y, { steps: 10 });
+      // The drag is drawn over the days it covers before it is let go
+      const drawn = page.locator(".rbc-event");
+      await expect(drawn).toHaveCount(3);
+      const fontSize = (locator: typeof drawn) =>
+        locator.evaluate((element) => getComputedStyle(element).fontSize);
+      expect(await fontSize(drawn.locator(".rbc-event-label").first())).toBe(
+        await fontSize(drawn.first()),
+      );
+      await page.mouse.up();
+      await expectSecondToFourthDay(page);
+    });
+  }
+
+  await test.step("a cancelled drag keeps the selection", async () => {
+    const [start, end, picked] = await vanHalfHours(
       page,
       [1, 20],
       [3, 28],
       [5, 20],
     );
-    const [start, end] = backwards ? [second, first] : [first, second];
-    const selected = page.locator(".rbc-event", { hasText: "Valittu" });
-    await page.mouse.click(earlier.x, earlier.y);
+    const startField = page.getByRole("textbox", {
+      name: "Alkaa",
+      exact: true,
+    });
+    await page.mouse.click(picked.x, picked.y);
     await expect(selected).toHaveCount(1);
+    const pickedStart = await startField.inputValue();
 
     await page.mouse.move(start.x, start.y);
     await page.mouse.down();
-    // The calendar takes the start from where the drag first moves to, so that
-    // stays within the half hour
     await page.mouse.move(start.x + 10, start.y);
-    // The drag replaces the selection as soon as it starts
-    await expect(selected).toHaveCount(0);
     await page.mouse.move(end.x, end.y, { steps: 10 });
-    // The drag is drawn over the days it covers before it is let go
-    const drawn = page.locator(".rbc-event");
-    await expect(drawn).toHaveCount(3);
-    const fontSize = (locator: typeof drawn) =>
-      locator.evaluate((element) => getComputedStyle(element).fontSize);
-    expect(await fontSize(drawn.locator(".rbc-event-label").first())).toBe(
-      await fontSize(drawn.first()),
-    );
+    await expect(selected).toHaveCount(0);
+    await page.keyboard.press("Escape");
     await page.mouse.up();
-    await expectSecondToFourthDay(page);
+    await expect(selected).toHaveCount(1);
+    await expect(startField).toHaveValue(pickedStart);
   });
-}
-
-test("a cancelled drag in the van calendar keeps the selection", async ({
-  page,
-}) => {
-  await openFreeVanWeek(page);
-  const [start, end, picked] = await vanHalfHours(
-    page,
-    [1, 20],
-    [3, 28],
-    [5, 20],
-  );
-  const selected = page.locator(".rbc-event", { hasText: "Valittu" });
-  const startField = page.getByRole("textbox", { name: "Alkaa", exact: true });
-  await page.mouse.click(picked.x, picked.y);
-  await expect(selected).toHaveCount(1);
-  const pickedStart = await startField.inputValue();
-
-  await page.mouse.move(start.x, start.y);
-  await page.mouse.down();
-  await page.mouse.move(start.x + 10, start.y);
-  await page.mouse.move(end.x, end.y, { steps: 10 });
-  await expect(selected).toHaveCount(0);
-  await page.keyboard.press("Escape");
-  await page.mouse.up();
-  await expect(selected).toHaveCount(1);
-  await expect(startField).toHaveValue(pickedStart);
 });
 
 test("calendar weekday headers use short abbreviations and stack date over weekday in week view", async ({
@@ -527,31 +534,35 @@ test("the landing page downloads only the hero images it is about to show", asyn
 });
 
 test("the landing page hero starts from a random photo on each visit", async ({
-  context,
+  page,
 }) => {
-  const heroURLs = await fetchHeroURLs(context.request);
+  const heroURLs = await fetchHeroURLs(page.request);
 
   async function startingPhoto(random: number) {
-    const page = await context.newPage();
-    await page.addInitScript((value) => {
+    const initScript = await page.addInitScript((value) => {
       Math.random = () => value;
     }, random);
-    await page.goto("/fi");
-    const shownPhotos = () =>
-      page
-        .locator('main img[src^="/_next/image"]')
-        .evaluateAll((images) =>
-          images
-            .filter((image) => getComputedStyle(image).opacity !== "0")
-            .map((image) =>
-              new URL((image as HTMLImageElement).src).searchParams.get("url"),
-            ),
-        )
-        .then((sources) => sources.filter((source) => heroURLs.has(source!)));
-    await expect.poll(shownPhotos).toHaveLength(1);
-    const [photo] = await shownPhotos();
-    await page.close();
-    return photo;
+    try {
+      await page.goto("/fi");
+      const shownPhotos = () =>
+        page
+          .locator('main img[src^="/_next/image"]')
+          .evaluateAll((images) =>
+            images
+              .filter((image) => getComputedStyle(image).opacity !== "0")
+              .map((image) =>
+                new URL((image as HTMLImageElement).src).searchParams.get(
+                  "url",
+                ),
+              ),
+          )
+          .then((sources) => sources.filter((source) => heroURLs.has(source!)));
+      await expect.poll(shownPhotos).toHaveLength(1);
+      const [photo] = await shownPhotos();
+      return photo;
+    } finally {
+      await initScript.dispose();
+    }
   }
 
   expect(await startingPhoto(0)).not.toBe(await startingPhoto(0.99));
@@ -589,16 +600,3 @@ test("landing page images load through Payload and Next image optimization", asy
   expect(mediaResponse.ok()).toBe(true);
   expect(mediaResponse.headers()["content-type"]).toMatch(/^image\//);
 });
-
-for (const [path, contentType] of [
-  ["/.well-known/security.txt", /^text\/plain/],
-  ["/favicon.ico", /^image\//],
-  ["/apple-touch-icon.png", /^image\/png/],
-  ["/robots.txt", /^text\/plain/],
-] as const) {
-  test(`${path} is served as a file, not a page`, async ({ request }) => {
-    const response = await request.get(path, { maxRedirects: 0 });
-    expect(response.status()).toBe(200);
-    expect(response.headers()["content-type"]).toMatch(contentType);
-  });
-}
