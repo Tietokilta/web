@@ -265,7 +265,7 @@ test("two clicks in the van calendar pick a reservation of several days", async 
     // The reservations are drawn in a layer over the half hours
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   };
-  // A column header reads like "08 tiis."
+  // A column header reads like "08\nti"
   const dayOfMonth = async (day: number) =>
     (await page.locator(".rbc-time-header .rbc-header").nth(day).innerText())
       .trim()
@@ -281,6 +281,64 @@ test("two clicks in the van calendar pick a reservation of several days", async 
   await expect(
     page.getByRole("textbox", { name: "Päättyy", exact: true }),
   ).toHaveValue(new RegExp(`-${await dayOfMonth(3)}T14:30$`));
+});
+
+test("calendar weekday headers use short abbreviations and stack date over weekday in week view", async ({
+  page,
+}) => {
+  const finnishWeekdays = ["ma", "ti", "ke", "to", "pe", "la", "su"];
+  const englishWeekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+  const expectStackedWeekHeaders = async (weekdays: string[]) => {
+    const headers = page.locator(".rbc-time-header .rbc-header");
+    await expect(headers).toHaveCount(7);
+    const lines = await headers.evaluateAll((elements) =>
+      elements.map((element) => ({
+        lines: (element as HTMLElement).innerText
+          .trim()
+          .split("\n")
+          .map((part) => part.trim()),
+        overflows:
+          element.scrollWidth > element.clientWidth ||
+          element.scrollHeight > element.clientHeight,
+      })),
+    );
+    expect(lines.map((header) => header.lines[1])).toEqual(weekdays);
+    for (const header of lines) {
+      expect(header.lines).toHaveLength(2);
+      expect(header.lines[0]).toMatch(/^\d{2}$/);
+      expect(header.overflows).toBe(false);
+    }
+  };
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/fi/pakuvaraus");
+  await page.getByRole("button", { name: "Viikko", exact: true }).click();
+  await expectStackedWeekHeaders(finnishWeekdays);
+
+  await page.getByRole("button", { name: "Kuukausi", exact: true }).click();
+  const monthHeaders = page.locator(".rbc-month-header .rbc-header");
+  await expect(monthHeaders).toHaveText(finnishWeekdays);
+  expect(
+    await monthHeaders.evaluateAll((elements) =>
+      elements.some((element) => element.scrollWidth > element.clientWidth),
+    ),
+  ).toBe(false);
+
+  await page.goto("/fi/tapahtumat");
+  await expect(page.locator(".rbc-month-header .rbc-header")).toHaveText(
+    finnishWeekdays,
+  );
+  await page.getByRole("button", { name: "Viikko", exact: true }).click();
+  await expectStackedWeekHeaders(finnishWeekdays);
+
+  await page.goto("/en/van-reservation");
+  await page.getByRole("button", { name: "Week", exact: true }).click();
+  await expectStackedWeekHeaders(englishWeekdays);
+  await page.getByRole("button", { name: "Month", exact: true }).click();
+  await expect(page.locator(".rbc-month-header .rbc-header")).toHaveText(
+    englishWeekdays,
+  );
 });
 
 test("a navigation link to a page of this site keeps the visitor's language", async ({

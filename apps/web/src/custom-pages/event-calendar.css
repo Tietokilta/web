@@ -821,6 +821,11 @@ button.rbc-input::-moz-focus-inner {
   border-bottom: 1px solid var(--grid-line-color);
 }
 
+/* Keep multi-line week headers from shrinking under the 100%-tall all-day row */
+.rbc-time-header-cell {
+  flex-shrink: 0;
+}
+
 .rbc-time-header-cell-single-day {
   display: none;
 }
