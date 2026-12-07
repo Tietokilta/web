@@ -141,8 +141,6 @@ const fi = {
   vanreservation: {
     Availability: "Varaustilanne",
     timezoneNote: "Kaikki ajat ovat Suomen aikaa.",
-    selectHelp:
-      "Napsauta kalenterista alkamisaikaa ja sitten päättymisaikaa, joka voi olla myös toisena päivänä. Saman päivän sisällä voit myös maalata ajan. Ajat voi kirjoittaa myös alla oleviin kenttiin.",
     Loading: "Ladataan varauskalenteria…",
     availabilityFailed:
       "Varauskalenterin lataaminen epäonnistui. Yritä hetken kuluttua uudelleen.",

@@ -261,9 +261,6 @@ function VanReservationContent({ locale }: { locale: Locale }) {
         <h2 className="font-mono text-2xl">{t("Availability")}</h2>
         {busySlots ? (
           <>
-            <p className="text-sm">
-              {t("selectHelp")} {t("timezoneNote")}
-            </p>
             <div className="h-160">
               <AvailabilityCalendar
                 busySlots={busySlots}
@@ -278,8 +275,7 @@ function VanReservationContent({ locale }: { locale: Locale }) {
           </>
         ) : (
           <p aria-live="polite">
-            {busySlots === null ? t("availabilityFailed") : t("Loading")}{" "}
-            {t("timezoneNote")}
+            {busySlots === null ? t("availabilityFailed") : t("Loading")}
           </p>
         )}
       </section>
