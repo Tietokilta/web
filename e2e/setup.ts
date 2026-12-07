@@ -258,6 +258,7 @@ export default async function setup() {
     const environment = {
       NODE_ENV: "production",
       SKIP_ENV_VALIDATION: "false",
+      SKIP_CACHE_WARMING: "true",
       GIT_COMMIT_SHA: process.env.GIT_COMMIT_SHA ?? "development",
       PORT: String(port),
       PAYLOAD_MONGO_CONNECTION_STRING: `mongodb://${mongo.getHost()}:${mongo.getMappedPort(27017)}/payload`,

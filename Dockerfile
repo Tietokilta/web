@@ -1,11 +1,23 @@
-FROM node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS base
-RUN apk add --no-cache libc6-compat
+FROM node:26.13.1-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a029248184b8e020be5 AS base
+
+FROM base AS runtime-base
+ENV NODE_ENV=production
+ENV HOSTNAME=0.0.0.0
+ENV PORT=3000
+# Node 24 grows the young generation to 128 MiB, which costs ~100 MiB of RSS
+# under load. 16 MiB semi-spaces match Node 22 at the same throughput.
+ENV NODE_OPTIONS=--max-semi-space-size=16
+RUN groupadd --system --gid 1001 nodejs \
+    && useradd --system --uid 1001 --gid nodejs nodejs
+WORKDIR /app
+EXPOSE 3000
+CMD ["node", "server.js"]
 
 FROM base AS tooling
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
 # pnpm 12 is a native binary; Renovate moves this image with packageManager
-COPY --from=ghcr.io/pnpm/pnpm:12.16.1-alpine@sha256:3b67e34454e18e4797a50ade3176dde31cec13ad6670f460a81bdf6e1d8b547b /opt/pnpm /opt/pnpm
+COPY --from=ghcr.io/pnpm/pnpm:12.16.1@sha256:33081d3d2c96ba582d316cfd630f0f43961d9c60ff919b50edd1835a1462976b /opt/pnpm /opt/pnpm
 RUN for bin in pnpm pn pnpx pnx; do ln -s "/opt/pnpm/$bin" "/usr/local/bin/$bin"; done
 # renovate: datasource=npm depName=turbo
 ARG TURBO_VERSION=2.11.13
@@ -32,23 +44,22 @@ ENV SKIP_ENV_VALIDATION=true
 ENV NEXT_OUTPUT=standalone
 RUN turbo build --filter=web...
 
-FROM base AS runner
+# Packages a standalone build produced on a matching glibc Linux host (used by CI).
+FROM runtime-base AS prebuilt
 ARG GIT_COMMIT_SHA=development
 ENV GIT_COMMIT_SHA=$GIT_COMMIT_SHA
-ENV NODE_ENV=production
-ENV HOSTNAME=0.0.0.0
-ENV PORT=3000
-# Node 24 grows the young generation to 128 MiB, which costs ~100 MiB of RSS
-# under load. 16 MiB semi-spaces match Node 22 at the same throughput.
-ENV NODE_OPTIONS=--max-semi-space-size=16
-RUN addgroup --system --gid 1001 nodejs \
-    && adduser --system --uid 1001 nodejs
-WORKDIR /app
+COPY --chown=nodejs:nodejs standalone ./
+COPY --chown=nodejs:nodejs static ./apps/web/.next/static
+COPY --chown=nodejs:nodejs public ./apps/web/public
+USER nodejs
+WORKDIR /app/apps/web
+
+FROM runtime-base AS runner
+ARG GIT_COMMIT_SHA=development
+ENV GIT_COMMIT_SHA=$GIT_COMMIT_SHA
 # Next.js traces runtime dependencies, avoiding a second production install.
 COPY --from=builder --chown=nodejs:nodejs /app/apps/web/.next/standalone ./
 COPY --from=builder --chown=nodejs:nodejs /app/apps/web/.next/static ./apps/web/.next/static
 COPY --from=builder --chown=nodejs:nodejs /app/apps/web/public ./apps/web/public
 USER nodejs
 WORKDIR /app/apps/web
-EXPOSE 3000
-CMD ["node", "server.js"]

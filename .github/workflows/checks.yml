@@ -106,6 +106,7 @@ jobs:
           key: next-cache-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
           restore-keys: |
             next-cache-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}-
+            next-cache-${{ runner.os }}-${{ runner.arch }}-
       - name: Get pnpm store path
         id: pnpm-store
         run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
@@ -182,6 +183,44 @@ jobs:
     steps:
       - name: Check out the repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: package.json
+      - name: Restore Next.js build cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/web/.next/cache/turbopack
+          key: next-cache-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            next-cache-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}-
+            next-cache-${{ runner.os }}-${{ runner.arch }}-
+      - name: Get pnpm store path
+        id: pnpm-store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      # The build job saves this key on the default branch, so only restore it
+      - name: Restore pnpm store
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-store-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --filter web...
+      - name: Build standalone app
+        env:
+          NEXT_OUTPUT: standalone
+          GIT_COMMIT_SHA: ${{ github.sha }}
+        run: |
+          pnpm --filter @tietokilta/ui build
+          pnpm --filter web codegen
+          pnpm --filter web build
+      - name: Stage Docker build context
+        run: |
+          rm -rf /tmp/docker-standalone
+          mkdir -p /tmp/docker-standalone
+          mv apps/web/.next/standalone /tmp/docker-standalone/standalone
+          mv apps/web/.next/static /tmp/docker-standalone/static
+          cp -a apps/web/public /tmp/docker-standalone/public
       - name: Login to GHCR
         if: env.PUBLISH_IMAGE == 'true'
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -201,7 +240,9 @@ jobs:
       - name: Build Docker image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          context: .
+          context: /tmp/docker-standalone
+          file: Dockerfile
+          target: prebuilt
           load: ${{ env.PUBLISH_IMAGE != 'true' }}
           push: ${{ env.PUBLISH_IMAGE == 'true' }}
           tags: ${{ env.PUBLISH_IMAGE == 'true' && env.SHA_IMAGE || 'web:e2e' }}
@@ -214,7 +255,7 @@ jobs:
           E2E_IMAGE: ${{ env.PUBLISH_IMAGE == 'true' && env.SHA_IMAGE || 'web:e2e' }}
         run: |
           docker run --detach --name web-smoke --publish 127.0.0.1:3000:3000 \
-            --env SKIP_ENV_VALIDATION=true "$E2E_IMAGE"
+            --env SKIP_ENV_VALIDATION=true --env SKIP_CACHE_WARMING=true "$E2E_IMAGE"
           curl --fail --silent --show-error --retry 60 --retry-delay 1 \
             --retry-all-errors --max-time 5 http://127.0.0.1:3000/next_api/health
           curl --fail --silent --show-error --max-time 30 --output /dev/null \
