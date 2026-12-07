@@ -37,7 +37,24 @@ const repoRoot = path.resolve(import.meta.dirname, "..");
 const seedDirectory = path.join(repoRoot, "data/gen/db");
 
 async function stopContainers(containers: StartedTestContainer[]) {
-  for (const container of containers.reverse()) await container.stop();
+  await Promise.all(containers.map((container) => container.stop()));
+}
+
+async function mapConcurrent<T>(
+  items: readonly T[],
+  concurrency: number,
+  fn: (item: T) => Promise<void>,
+) {
+  let index = 0;
+  const workerCount = Math.min(concurrency, items.length);
+  await Promise.all(
+    Array.from({ length: workerCount }, async () => {
+      while (index < items.length) {
+        const current = index++;
+        await fn(items[current]);
+      }
+    }),
+  );
 }
 
 export default async function setup() {
@@ -74,28 +91,24 @@ export default async function setup() {
   }
 
   try {
-    const mongo = await new GenericContainer(MONGO_IMAGE)
+    const startContainer = async (container: GenericContainer) => {
+      const started = await container.start();
+      containers.push(started);
+      return started;
+    };
+
+    const mongoContainer = new GenericContainer(MONGO_IMAGE)
       .withBindMounts([{ source: seedDirectory, target: "/seed", mode: "ro" }])
       .withExposedPorts(27017)
-      .withHealthCheck({
-        test: [
-          "CMD",
-          "mongosh",
-          "--quiet",
-          "--eval",
-          "quit(db.adminCommand({ ping: 1 }).ok === 1 ? 0 : 1)",
-        ],
-        interval: 1000,
-        timeout: 5000,
-        retries: 30,
-        startPeriod: 1000,
-      })
-      .withWaitStrategy(Wait.forHealthCheck())
-      .withStartupTimeout(60_000)
-      .start();
-    containers.push(mongo);
+      .withWaitStrategy(
+        Wait.forAll([
+          Wait.forLogMessage("Waiting for connections"),
+          Wait.forListeningPorts(),
+        ]),
+      )
+      .withStartupTimeout(60_000);
 
-    const azurite = await new GenericContainer(AZURITE_IMAGE)
+    const azuriteContainer = new GenericContainer(AZURITE_IMAGE)
       .withEnvironment({
         AZURITE_ACCOUNTS: `${AZURITE_ACCOUNT}:${AZURITE_KEY}`,
       })
@@ -107,94 +120,141 @@ export default async function setup() {
         "--skipApiVersionCheck",
       ])
       .withExposedPorts(10000)
-      .withHealthCheck({
-        test: [
-          "CMD",
-          "node",
-          "-e",
-          // Azurite returns Bad Request for a request without an account path.
-          'require("node:http").get("http://127.0.0.1:10000/", r => process.exit(r.statusCode === 400 ? 0 : 1)).on("error", () => process.exit(1))',
-        ],
-        interval: 1000,
-        timeout: 5000,
-        retries: 30,
-        startPeriod: 1000,
-      })
-      .withWaitStrategy(Wait.forHealthCheck())
-      .withStartupTimeout(60_000)
-      .start();
-    containers.push(azurite);
+      .withWaitStrategy(
+        Wait.forAll([
+          Wait.forLogMessage("Azurite Blob service successfully listens"),
+          Wait.forListeningPorts(),
+        ]),
+      )
+      .withStartupTimeout(60_000);
 
-    for (const filename of (await readdir(seedDirectory)).sort()) {
-      if (!filename.endsWith(".json")) continue;
-
-      const result = await mongo.exec([
-        "mongoimport",
-        "--quiet",
-        "--db",
-        "payload",
-        "--collection",
-        filename.slice(0, -".json".length),
-        "--file",
-        `/seed/${filename}`,
-        "--jsonArray",
-      ]);
-
-      expect(result.exitCode, result.stderr).toBe(0);
-    }
-
-    const prefixResult = await mongo.exec([
-      "mongosh",
-      "payload",
-      "--quiet",
-      "--eval",
-      [
-        'db.media.updateMany({}, { $set: { prefix: "media" } });',
-        'db.documents.updateMany({}, { $set: { prefix: "documents" } });',
-      ].join("\n"),
-    ]);
-    expect(prefixResult.exitCode, prefixResult.stderr).toBe(0);
-
-    // Keep seed filenames and MIME types, but use local fixtures instead of
-    // downloading production uploads. Requests still go through Azure + Payload.
-    const blobService = BlobServiceClient.fromConnectionString(
-      AZURITE_CONNECTION_STRING.replace(
-        "http://azurite:10000",
-        `http://${azurite.getHost()}:${azurite.getMappedPort(10000)}`,
-      ),
-    );
-    const storage = blobService.getContainerClient("ci-e2e");
-    await storage.create();
-    const media = JSON.parse(
-      await readFile(path.join(seedDirectory, "media.json"), "utf8"),
-    ) as { filename: string; mimeType: string }[];
     const svg = Buffer.from(
       '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#8844cc"/></svg>',
     );
-    const images: Record<string, Buffer> = {
-      "image/svg+xml": svg,
-      "image/jpeg": await sharp(svg).jpeg().toBuffer(),
-      "image/png": await sharp(svg).png().toBuffer(),
-      "image/webp": await sharp(svg).webp().toBuffer(),
-    };
-    for (const item of media) {
-      if (!item.mimeType.startsWith("image/")) continue;
-      const bytes = images[item.mimeType];
-      if (!bytes) throw new Error(`Missing e2e fixture for ${item.mimeType}`);
-      await storage
-        .getBlockBlobClient(`media/${item.filename}`)
-        .uploadData(bytes, {
-          blobHTTPHeaders: { blobContentType: item.mimeType },
-        });
+
+    const [
+      mongoResult,
+      azuriteResult,
+      fakeIlmomasiinaResult,
+      fakePakuvarausResult,
+      imagesResult,
+    ] = await Promise.allSettled([
+      startContainer(mongoContainer),
+      startContainer(azuriteContainer),
+      startFakeIlmomasiina(),
+      startFakePakuvaraus(),
+      Promise.all([
+        sharp(svg).jpeg().toBuffer(),
+        sharp(svg).png().toBuffer(),
+        sharp(svg).webp().toBuffer(),
+      ]).then(([jpeg, png, webp]): Record<string, Buffer> => ({
+        "image/svg+xml": svg,
+        "image/jpeg": jpeg,
+        "image/png": png,
+        "image/webp": webp,
+      })),
+    ]);
+
+    if (fakeIlmomasiinaResult.status === "fulfilled") {
+      ilmomasiina = fakeIlmomasiinaResult.value.server;
+    }
+    if (fakePakuvarausResult.status === "fulfilled") {
+      pakuvaraus = fakePakuvarausResult.value.server;
     }
 
-    const fakeIlmomasiina = await startFakeIlmomasiina();
-    ilmomasiina = fakeIlmomasiina.server;
-    const fakePakuvaraus = await startFakePakuvaraus();
-    pakuvaraus = fakePakuvaraus.server;
+    for (const settled of [
+      mongoResult,
+      azuriteResult,
+      fakeIlmomasiinaResult,
+      fakePakuvarausResult,
+      imagesResult,
+    ]) {
+      if (settled.status === "rejected") throw settled.reason;
+    }
+
+    const mongo = (mongoResult as PromiseFulfilledResult<StartedTestContainer>)
+      .value;
+    const azurite = (
+      azuriteResult as PromiseFulfilledResult<StartedTestContainer>
+    ).value;
+    const fakeIlmomasiina = (
+      fakeIlmomasiinaResult as PromiseFulfilledResult<
+        Awaited<ReturnType<typeof startFakeIlmomasiina>>
+      >
+    ).value;
+    const fakePakuvaraus = (
+      fakePakuvarausResult as PromiseFulfilledResult<
+        Awaited<ReturnType<typeof startFakePakuvaraus>>
+      >
+    ).value;
+    const images = (
+      imagesResult as PromiseFulfilledResult<Record<string, Buffer>>
+    ).value;
 
     const blobEndpoint = `http://${azurite.getHost()}:${azurite.getMappedPort(10000)}`;
-    const port = await availablePort();
+
+    const seedMongo = async () => {
+      const seedFiles = (await readdir(seedDirectory))
+        .filter((filename) => filename.endsWith(".json"))
+        .sort();
+      await mapConcurrent(seedFiles, 8, async (filename) => {
+        const result = await mongo.exec([
+          "mongoimport",
+          "--quiet",
+          "--db",
+          "payload",
+          "--collection",
+          filename.slice(0, -".json".length),
+          "--file",
+          `/seed/${filename}`,
+          "--jsonArray",
+        ]);
+        expect(result.exitCode, result.stderr).toBe(0);
+      });
+
+      const prefixResult = await mongo.exec([
+        "mongosh",
+        "payload",
+        "--quiet",
+        "--eval",
+        [
+          'db.media.updateMany({}, { $set: { prefix: "media" } });',
+          'db.documents.updateMany({}, { $set: { prefix: "documents" } });',
+        ].join("\n"),
+      ]);
+      expect(prefixResult.exitCode, prefixResult.stderr).toBe(0);
+    };
+
+    const seedAzurite = async () => {
+      // Keep seed filenames and MIME types, but use local fixtures instead of
+      // downloading production uploads. Requests still go through Azure + Payload.
+      const blobService = BlobServiceClient.fromConnectionString(
+        AZURITE_CONNECTION_STRING.replace("http://azurite:10000", blobEndpoint),
+      );
+      const storage = blobService.getContainerClient("ci-e2e");
+      await storage.create();
+      const media = JSON.parse(
+        await readFile(path.join(seedDirectory, "media.json"), "utf8"),
+      ) as { filename: string; mimeType: string }[];
+      const imageMedia = media.filter((item) =>
+        item.mimeType.startsWith("image/"),
+      );
+      await mapConcurrent(imageMedia, 32, async (item) => {
+        const bytes = images[item.mimeType];
+        if (!bytes) throw new Error(`Missing e2e fixture for ${item.mimeType}`);
+        await storage
+          .getBlockBlobClient(`media/${item.filename}`)
+          .uploadData(bytes, {
+            blobHTTPHeaders: { blobContentType: item.mimeType },
+          });
+      });
+    };
+
+    const [, , port] = await Promise.all([
+      seedMongo(),
+      seedAzurite(),
+      availablePort(),
+    ]);
     const environment = {
       NODE_ENV: "production",
       SKIP_ENV_VALIDATION: "false",
