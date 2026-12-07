@@ -5,7 +5,8 @@ export function register() {
   if (
     process.env.NODE_ENV !== "production" ||
     // eslint-disable-next-line turbo/no-undeclared-env-vars -- Next.js built-in runtime env
-    process.env.NEXT_RUNTIME !== "nodejs"
+    process.env.NEXT_RUNTIME !== "nodejs" ||
+    process.env.SKIP_CACHE_WARMING === "true"
   ) {
     return;
   }
