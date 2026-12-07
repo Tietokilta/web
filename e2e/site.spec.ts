@@ -241,46 +241,164 @@ test("the van reservation form shows when the van is taken", async ({
   ).toBeVisible();
 });
 
-test("two clicks in the van calendar pick a reservation of several days", async ({
-  page,
-}) => {
+/**
+ * The middles of half hours in the van calendar's week view, given as [day,
+ * half hour], with the first in the middle of the window. The others must fit
+ * on screen with it.
+ */
+async function vanHalfHours(page: Page, ...halfHours: [number, number][]) {
+  const slots = halfHours.map(([day, halfHour]) =>
+    page
+      .locator(".rbc-day-slot")
+      .nth(day)
+      .locator(".rbc-time-slot")
+      .nth(halfHour),
+  );
+  // Clear of the page's fixed header
+  await slots[0].evaluate((element) => {
+    element.scrollIntoView({ block: "center" });
+  });
+  return Promise.all(
+    slots.map(async (slot) => {
+      const box = await slot.boundingBox();
+      if (!box) throw new Error("The calendar has no such half hour");
+      // The reservations are drawn in a layer over the half hours
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    }),
+  );
+}
+
+// A column header reads like "08\nti"
+const vanDayOfMonth = async (page: Page, day: number) =>
+  (await page.locator(".rbc-time-header .rbc-header").nth(day).innerText())
+    .trim()
+    .slice(0, 2);
+
+/** Opens a week of the van calendar with no reservations in it. */
+async function openFreeVanWeek(page: Page) {
   await page.goto("/fi/pakuvaraus");
   // The fake pakuvaraus has the van taken until a week from now
   const next = page.getByRole("button", { name: "Seuraava", exact: true });
   await next.click();
   await next.click();
+}
 
-  const clickHalfHour = async (day: number, halfHour: number) => {
-    const slot = page
-      .locator(".rbc-day-slot")
-      .nth(day)
-      .locator(".rbc-time-slot")
-      .nth(halfHour);
-    // To the middle of the window, clear of the page's fixed header
-    await slot.evaluate((element) => {
-      element.scrollIntoView({ block: "center" });
-    });
-    const box = await slot.boundingBox();
-    if (!box) throw new Error("The calendar has no such half hour");
-    // The reservations are drawn in a layer over the half hours
-    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-  };
-  // A column header reads like "08\nti"
-  const dayOfMonth = async (day: number) =>
-    (await page.locator(".rbc-time-header .rbc-header").nth(day).innerText())
-      .trim()
-      .slice(0, 2);
-
-  // From 10:00 on the second day of the week to the half hour that starts at
-  // 14:00 on the fourth
-  await clickHalfHour(1, 20);
-  await clickHalfHour(3, 28);
+// From 10:00 on the second day of the week to the half hour that starts at
+// 14:00 on the fourth
+async function expectSecondToFourthDay(page: Page) {
   await expect(
     page.getByRole("textbox", { name: "Alkaa", exact: true }),
-  ).toHaveValue(new RegExp(`-${await dayOfMonth(1)}T10:00$`));
+  ).toHaveValue(new RegExp(`-${await vanDayOfMonth(page, 1)}T10:00$`));
   await expect(
     page.getByRole("textbox", { name: "Päättyy", exact: true }),
-  ).toHaveValue(new RegExp(`-${await dayOfMonth(3)}T14:30$`));
+  ).toHaveValue(new RegExp(`-${await vanDayOfMonth(page, 3)}T14:30$`));
+}
+
+test("the van calendar's toolbar fits on one line", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  // Among the longest labels: "marraskuu 2026" and a week of two months
+  await page.clock.setFixedTime(new Date("2026-11-30T12:00:00+02:00"));
+  for (const [path, views] of [
+    ["/fi/pakuvaraus", ["Kuukausi", "Viikko", "Päivä"]],
+    ["/en/van-reservation", ["Month", "Week", "Day"]],
+  ] as const) {
+    await page.goto(path);
+    for (const view of views) {
+      await page.getByRole("button", { name: view, exact: true }).click();
+      const [navigation, viewButtons] = await page
+        .locator(".rbc-toolbar .rbc-btn-group")
+        .evaluateAll((groups) =>
+          groups.map((group) => group.getBoundingClientRect().top),
+        );
+      expect(viewButtons, `${path} ${view}`).toBe(navigation);
+    }
+  }
+});
+
+test("the van calendar's month view fills its space", async ({ page }) => {
+  await page.goto("/fi/pakuvaraus");
+  await page.getByRole("button", { name: "Kuukausi", exact: true }).click();
+  // A month has at least four weeks, each a row as tall as the others
+  const firstWeek = await page.locator(".rbc-month-row").first().boundingBox();
+  expect(firstWeek?.height).toBeGreaterThan(50);
+});
+
+test("two clicks in the van calendar pick a reservation of several days", async ({
+  page,
+}) => {
+  await openFreeVanWeek(page);
+  for (const halfHour of [
+    [1, 20],
+    [3, 28],
+  ] as const) {
+    const [{ x, y }] = await vanHalfHours(page, [...halfHour]);
+    await page.mouse.click(x, y);
+  }
+  await expectSecondToFourthDay(page);
+});
+
+for (const backwards of [false, true]) {
+  test(`a drag across days ${backwards ? "backwards " : ""}in the van calendar picks a reservation of several days`, async ({
+    page,
+  }) => {
+    await openFreeVanWeek(page);
+    const [first, second, earlier] = await vanHalfHours(
+      page,
+      [1, 20],
+      [3, 28],
+      [5, 20],
+    );
+    const [start, end] = backwards ? [second, first] : [first, second];
+    const selected = page.locator(".rbc-event", { hasText: "Valittu" });
+    await page.mouse.click(earlier.x, earlier.y);
+    await expect(selected).toHaveCount(1);
+
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    // The calendar takes the start from where the drag first moves to, so that
+    // stays within the half hour
+    await page.mouse.move(start.x + 10, start.y);
+    // The drag replaces the selection as soon as it starts
+    await expect(selected).toHaveCount(0);
+    await page.mouse.move(end.x, end.y, { steps: 10 });
+    // The drag is drawn over the days it covers before it is let go
+    const drawn = page.locator(".rbc-event");
+    await expect(drawn).toHaveCount(3);
+    const fontSize = (locator: typeof drawn) =>
+      locator.evaluate((element) => getComputedStyle(element).fontSize);
+    expect(await fontSize(drawn.locator(".rbc-event-label").first())).toBe(
+      await fontSize(drawn.first()),
+    );
+    await page.mouse.up();
+    await expectSecondToFourthDay(page);
+  });
+}
+
+test("a cancelled drag in the van calendar keeps the selection", async ({
+  page,
+}) => {
+  await openFreeVanWeek(page);
+  const [start, end, picked] = await vanHalfHours(
+    page,
+    [1, 20],
+    [3, 28],
+    [5, 20],
+  );
+  const selected = page.locator(".rbc-event", { hasText: "Valittu" });
+  const startField = page.getByRole("textbox", { name: "Alkaa", exact: true });
+  await page.mouse.click(picked.x, picked.y);
+  await expect(selected).toHaveCount(1);
+  const pickedStart = await startField.inputValue();
+
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x + 10, start.y);
+  await page.mouse.move(end.x, end.y, { steps: 10 });
+  await expect(selected).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await expect(selected).toHaveCount(1);
+  await expect(startField).toHaveValue(pickedStart);
 });
 
 test("calendar weekday headers use short abbreviations and stack date over weekday in week view", async ({

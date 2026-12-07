@@ -141,8 +141,6 @@ const en = {
   vanreservation: {
     Availability: "Availability",
     timezoneNote: "All times are Finnish time.",
-    selectHelp:
-      "Click a start time in the calendar and then an end time, which can be on another day. Within one day you can also drag over the time. You can also type the times in the fields below.",
     Loading: "Loading the reservation calendar…",
     availabilityFailed:
       "The reservation calendar could not be loaded. Try again in a moment.",
