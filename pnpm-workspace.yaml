@@ -45,3 +45,5 @@ permissions:
 minimumReleaseAgeExclude:
   # Renovate security update: next@16.4.5
   - next@16.4.5
+  # The guild publishes these itself, so the website may use a release at once
+  - "@tietokilta/*"
