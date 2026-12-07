@@ -294,6 +294,27 @@ async function expectSecondToFourthDay(page: Page) {
   ).toHaveValue(new RegExp(`-${await vanDayOfMonth(page, 3)}T14:30$`));
 }
 
+test("the van calendar's toolbar fits on one line", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  // Among the longest labels: "marraskuu 2026" and a week of two months
+  await page.clock.setFixedTime(new Date("2026-11-30T12:00:00+02:00"));
+  for (const [path, views] of [
+    ["/fi/pakuvaraus", ["Kuukausi", "Viikko", "Päivä"]],
+    ["/en/van-reservation", ["Month", "Week", "Day"]],
+  ] as const) {
+    await page.goto(path);
+    for (const view of views) {
+      await page.getByRole("button", { name: view, exact: true }).click();
+      const [navigation, viewButtons] = await page
+        .locator(".rbc-toolbar .rbc-btn-group")
+        .evaluateAll((groups) =>
+          groups.map((group) => group.getBoundingClientRect().top),
+        );
+      expect(viewButtons, `${path} ${view}`).toBe(navigation);
+    }
+  }
+});
+
 test("the van calendar's month view fills its space", async ({ page }) => {
   await page.goto("/fi/pakuvaraus");
   await page.getByRole("button", { name: "Kuukausi", exact: true }).click();

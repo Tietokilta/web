@@ -1,7 +1,14 @@
 "use client";
 
 import "../../custom-pages/event-calendar.css";
-import { addDays, format, isSameDay, startOfDay, startOfHour } from "date-fns";
+import {
+  addDays,
+  format,
+  isSameDay,
+  isSameMonth,
+  startOfDay,
+  startOfHour,
+} from "date-fns";
 import { useEffect, useRef, useState } from "react";
 import {
   Calendar,
@@ -165,6 +172,16 @@ const formats: Formats = {
   selectRangeFormat: ({ start, end }) => `${time(start)} – ${time(end)}`,
 };
 
+// The calendar is as narrow as the page's text, and the toolbar's usual Finnish
+// labels are too long to fit on one line with its buttons
+const finnishFormats: Formats = {
+  ...formats,
+  monthHeaderFormat: "LLLL yyyy",
+  dayHeaderFormat: "cccccc d.M.",
+  dayRangeHeaderFormat: ({ start, end }) =>
+    `${format(start, isSameMonth(start, end) ? "d." : "d.M.")}–${format(end, "d.M.")}`,
+};
+
 export default function AvailabilityCalendar({
   busySlots,
   selection,
@@ -308,16 +325,20 @@ export default function AvailabilityCalendar({
       ref={container}
       onPointerDownCapture={trackPointer}
       onPointerMoveCapture={trackPointer}
-      // The drag is drawn as the selection, over the days it covers
       className={cn(
         "h-full",
+        // A smaller toolbar with narrower buttons, so it fits on one line with
+        // room to spare for the longest labels, such as "marraskuu 2026".
+        // Important, as the calendar's stylesheet is outside Tailwind's layers
+        "[&_.rbc-toolbar]:text-sm! [&_.rbc-toolbar_button]:px-2!",
+        // The drag is drawn as the selection, over the days it covers
         dragging?.across && "[&_.rbc-slot-selection]:hidden",
       )}
     >
       <Calendar<CalendarSlot>
         localizer={calendarLocalizer}
         culture={locale}
-        formats={formats}
+        formats={locale === "fi" ? finnishFormats : formats}
         components={{ week: { header: WeekHeader } }}
         messages={{
           week: tCalendar("Week"),
