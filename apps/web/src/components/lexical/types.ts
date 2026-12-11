@@ -27,15 +27,15 @@ import type {
   VanReservationBlock,
 } from "@payload-types";
 
-export type TextNode = SerializedTextNode;
+type TextNode = SerializedTextNode;
 /** Interfaces allow the recursive children to use our complete node union. */
-export interface ParagraphNode extends SerializedParagraphNode<Node> {}
-export interface HeadingNode extends SerializedHeadingNode<Node> {}
-export interface ListNode extends SerializedListNode<Node> {}
-export interface ListItemNode extends SerializedListItemNode<Node> {}
-export interface QuoteNode extends SerializedQuoteNode<Node> {}
-export type LinebreakNode = SerializedLineBreakNode;
-export interface AutoLinkNode extends SerializedAutoLinkNode<Node> {}
+interface ParagraphNode extends SerializedParagraphNode<Node> {}
+interface HeadingNode extends SerializedHeadingNode<Node> {}
+interface ListNode extends SerializedListNode<Node> {}
+interface ListItemNode extends SerializedListItemNode<Node> {}
+interface QuoteNode extends SerializedQuoteNode<Node> {}
+type LinebreakNode = SerializedLineBreakNode;
+interface AutoLinkNode extends SerializedAutoLinkNode<Node> {}
 
 /**
  * Removes document IDs from each member of a node union, preserving its
@@ -49,7 +49,7 @@ type PopulatedNode<T> = T extends { value: infer Value }
   : never;
 
 /** Only pages can be selected as internal links in our editor. */
-export interface LinkNode extends Omit<SerializedLinkNode<Node>, "fields"> {
+interface LinkNode extends Omit<SerializedLinkNode<Node>, "fields"> {
   fields: Pick<SerializedLinkNode["fields"], "newTab" | "url"> &
     (
       | { linkType: "internal"; doc: { relationTo: "pages"; value: Page } }
@@ -57,16 +57,16 @@ export interface LinkNode extends Omit<SerializedLinkNode<Node>, "fields"> {
     );
 }
 
-export type MediaUploadNode = Omit<
+type MediaUploadNode = Omit<
   PopulatedNode<Extract<SerializedUploadNode, { relationTo: "media" }>>,
   "fields"
 > & {
   fields?: { caption?: string | null } | null;
 };
-export type DocumentUploadNode = PopulatedNode<
+type DocumentUploadNode = PopulatedNode<
   Extract<SerializedUploadNode, { relationTo: "documents" }>
 >;
-export type UploadNode = MediaUploadNode | DocumentUploadNode;
+type UploadNode = MediaUploadNode | DocumentUploadNode;
 
 export type RelationshipNode = PopulatedNode<
   Extract<
@@ -87,10 +87,9 @@ export type CommitteesYearBlockNode =
   SerializedBlockNode<CommitteesInYearBlock>;
 export type GoogleFormBlockNode = SerializedBlockNode<GoogleFormBlock>;
 export type EditorInChiefBlockNode = SerializedBlockNode<EditorInChiefBlock>;
-export type InvoiceGeneratorBlockNode =
-  SerializedBlockNode<InvoiceGeneratorBlock>;
+type InvoiceGeneratorBlockNode = SerializedBlockNode<InvoiceGeneratorBlock>;
 export type PartnersBlockNode = SerializedBlockNode<PartnersBlock>;
-export type VanReservationBlockNode = SerializedBlockNode<VanReservationBlock>;
+type VanReservationBlockNode = SerializedBlockNode<VanReservationBlock>;
 
 /** Replaces generated rich-text JSON with the node union used by our renderers. */
 type WithEditorState<T extends { content: unknown }> = Omit<T, "content"> & {
@@ -100,7 +99,7 @@ type WithEditorState<T extends { content: unknown }> = Omit<T, "content"> & {
 export type HighlightCardBlockNode = SerializedBlockNode<
   WithEditorState<HighlightCardBlock>
 >;
-export type CollapsibleBlockNode = SerializedBlockNode<
+type CollapsibleBlockNode = SerializedBlockNode<
   WithEditorState<CollapsibleBlock>
 >;
 export type ColumnsBlockNode = SerializedBlockNode<

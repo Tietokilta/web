@@ -16,7 +16,7 @@ export interface HSLStopTime {
 }
 export type StopType = "metro" | "tram" | "bus";
 
-export interface Arrival {
+interface Arrival {
   route: string;
   headSign: string;
   arrivalTimeUnix: number;

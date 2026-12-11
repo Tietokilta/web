@@ -4,7 +4,7 @@ export interface InvoiceGeneratorFormState {
   errors?: Partial<Record<string, string>>;
 }
 
-export interface LaskugeneraattoriRow {
+interface LaskugeneraattoriRow {
   product: string;
   unit_price: number;
 }

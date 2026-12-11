@@ -2,19 +2,19 @@ import type { Messages } from "@locales/index";
 
 // Error types derived from the "errors" namespace in locale files
 // Only includes top-level string keys (not nested objects like "ilmo")
-export type ErrorType = {
+type ErrorType = {
   [K in keyof Messages["errors"]]: Messages["errors"][K] extends string
     ? K
     : never;
 }[keyof Messages["errors"]];
 
-export interface OkResponse<T> {
+interface OkResponse<T> {
   ok: true;
   error: null;
   data: T;
 }
 
-export interface ErrorResponse<TOriginalError = unknown> {
+interface ErrorResponse<TOriginalError = unknown> {
   ok: false;
   error: ErrorType;
   originalError?: TOriginalError;

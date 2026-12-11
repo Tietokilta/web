@@ -27,7 +27,7 @@ export type FieldError =
   | "invalidTime"
   | "startInPast"
   | "endBeforeStart";
-export type FormError = "overlap" | "validation" | "unknown";
+type FormError = "overlap" | "validation" | "unknown";
 
 export type ReservationFormState =
   | { ok: true; reservation: OwnReservation; email: string }
@@ -142,7 +142,7 @@ export async function createReservationAction(
   }
 }
 
-export type CancelState = { ok: false } | null;
+type CancelState = { ok: false } | null;
 
 export async function cancelReservationAction(
   _previous: CancelState,
