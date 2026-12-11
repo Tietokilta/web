@@ -1,5 +1,5 @@
 // Helper type for opening hours
-export type OpeningHour = string | Date | null;
+type OpeningHour = string | Date | null;
 
 // Single food item in a menu
 export interface Food {

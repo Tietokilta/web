@@ -53,7 +53,7 @@ const dragStyle = {
   fontSize: "0.75rem",
 };
 
-export interface Selection {
+interface Selection {
   start: WallTime;
   end: WallTime;
 }

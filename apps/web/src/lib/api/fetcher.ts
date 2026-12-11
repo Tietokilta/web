@@ -6,8 +6,8 @@ import { stringify as qsStringify } from "qs";
 import { type Config } from "@payload-types";
 import { SELF_URL } from "../../util";
 
-export type CollectionSlug = keyof Config["collections"];
-export type GlobalSlug = keyof Config["globals"];
+type CollectionSlug = keyof Config["collections"];
+type GlobalSlug = keyof Config["globals"];
 
 function fetcher<TRequest, TResponse>({
   tags,

@@ -9,7 +9,7 @@ import { signedIn } from "../access/signed-in";
 
 type CommitteeCollection = "committees" | "committee-members";
 
-export interface ValidationIssue {
+interface ValidationIssue {
   collection: CommitteeCollection;
   id: string;
   label: string;

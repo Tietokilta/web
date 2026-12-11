@@ -6,7 +6,7 @@ import { shuffle } from "remeda";
 import { useScramble } from "use-scramble";
 import { cn } from "../../lib/utils";
 
-export interface ImageWithPhotographer {
+interface ImageWithPhotographer {
   url: string;
   photographer: string | null | undefined;
 }
