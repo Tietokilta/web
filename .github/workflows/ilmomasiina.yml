@@ -34,8 +34,10 @@ jobs:
 
   report:
     needs: signup
-    # Manual experiments and cancelled runs must not open or resolve incidents.
-    if: ${{ !cancelled() && github.event_name == 'schedule' && (needs.signup.result == 'success' || needs.signup.result == 'failure') }}
+    # Replaying an older run must not resolve a newer failure.
+    if: >-
+      ${{ !cancelled() && github.event_name == 'schedule' && github.run_attempt == '1' &&
+          (needs.signup.result == 'success' || needs.signup.result == 'failure') }}
     runs-on: ubuntu-latest
     concurrency: ilmomasiina-nightly-issue
     permissions:
