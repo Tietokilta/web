@@ -25,8 +25,9 @@ type CollectionItem = {
     fi: string;
   };
 };
+type Reference = string | { $oid: string };
 type VersionCollectionItem = {
-  parent: string;
+  parent: Reference;
   latest: boolean;
   autosave: boolean;
   createdAt: {
@@ -37,6 +38,8 @@ type VersionCollectionItem = {
   };
   version: {
     _status: string;
+    topic?: { value: Reference };
+    redirectToPage?: Reference;
   };
 };
 for (const entry of readdirSync(generatedDBDir)) {
@@ -71,10 +74,20 @@ for (const versionedCollectionName of versionedCollections) {
   ) as VersionCollectionItem[];
   console.log(actualCollection.length, "entries");
   console.log(versionCollection.length, "versions");
-  const versionsGrouped = Object.groupBy(
-    versionCollection,
-    (item: VersionCollectionItem) => item.parent,
-  );
+  // Older exports used strings. Payload now queries these references as ObjectIds.
+  const versionsGrouped = Object.groupBy(versionCollection, (item) => {
+    if (typeof item.parent === "string") {
+      item.parent = { $oid: item.parent };
+    }
+    const { topic, redirectToPage } = item.version;
+    if (typeof topic?.value === "string") {
+      topic.value = { $oid: topic.value };
+    }
+    if (typeof redirectToPage === "string") {
+      item.version.redirectToPage = { $oid: redirectToPage };
+    }
+    return item.parent.$oid;
+  });
   const versionsToSave = [];
   for (const collectionItem of actualCollection) {
     console.log("parsing ", collectionItem?.title?.fi ?? "Unknown title");
