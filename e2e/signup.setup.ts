@@ -4,7 +4,7 @@ import { setupWeb } from "./setup";
 
 // Update by hand when adopting a new Ilmomasiina release.
 const image =
-  "ghcr.io/tietokilta/ilmomasiina:3.0.0-alpha.13@sha256:6a2a3cc94dffc13a790dbe3387d813f06483f57abfbdddacedc2be03c7db91ee";
+  "ghcr.io/tietokilta/ilmomasiina:3.0.0-alpha.14@sha256:5560eae28665f20911e64df8dff986b28f570a211efd184fe227917b11da6114";
 
 export default async function setup() {
   const stack = new AsyncDisposableStack();

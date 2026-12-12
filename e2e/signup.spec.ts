@@ -1,11 +1,28 @@
 import { randomUUID } from "node:crypto";
+import type { APIRequestContext, Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { event } from "./ilmomasiina";
 
-test("sign up, edit an answer and release the place", async ({
-  page,
-  request,
-}) => {
+const snacks = ["Apple", "Pear"];
+const selections = [[], ["Apple"], ["Pear"], snacks];
+
+for (const initial of selections) {
+  for (const edited of selections) {
+    test(`signup snacks: ${initial.join("+") || "none"} → ${edited.join("+") || "none"}`, async ({
+      page,
+      request,
+    }) => {
+      await checkSignup(page, request, initial, edited);
+    });
+  }
+}
+
+async function checkSignup(
+  page: Page,
+  request: APIRequestContext,
+  initial: string[],
+  edited: string[],
+) {
   const api = process.env.E2E_ILMO_URL!;
   const slug = "signup-" + randomUUID();
   const created = await request.post(api + "/api/admin/events", {
@@ -26,6 +43,14 @@ test("sign up, edit an answer and release the place", async ({
           required: true,
           public: false,
           options: null,
+          prices: null,
+        },
+        {
+          question: "Snacks",
+          type: "checkbox",
+          required: false,
+          public: false,
+          options: snacks,
           prices: null,
         },
       ],
@@ -57,15 +82,23 @@ test("sign up, edit an answer and release the place", async ({
   await page.locator("#lastName").fill("User");
   await page.locator("#email").fill("signup@example.com");
   const nickname = page.getByLabel("Nickname");
-  for (const [button, answer] of [
-    ["Submit", "Käpy"],
-    ["Update", "Kettu 🦊"],
+  for (const [button, answer, selection] of [
+    ["Submit", "Käpy", initial],
+    ["Update", "Kettu 🦊", edited],
   ] as const) {
     await nickname.fill(answer);
+    for (const snack of snacks) {
+      await page.getByLabel(snack).setChecked(selection.includes(snack));
+    }
     await page.getByRole("button", { name: button, exact: true }).click();
     await expect(page.getByText("Sign up saved!")).toBeVisible();
     await page.reload();
     await expect(nickname).toHaveValue(answer);
+    for (const snack of snacks) {
+      await expect(page.getByLabel(snack)).toBeChecked({
+        checked: selection.includes(snack),
+      });
+    }
   }
   const signupCount = async () => {
     const response = await request.get(api + "/api/events/" + slug);
@@ -81,4 +114,4 @@ test("sign up, edit an answer and release the place", async ({
   await expect(page).toHaveURL(eventPath);
   expect(await signupCount()).toBe(0);
   expect(await page.pageErrors()).toEqual([]);
-});
+}
