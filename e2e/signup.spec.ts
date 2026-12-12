@@ -31,7 +31,7 @@ const form = fc
   }));
 type SignupSample = typeof form extends fc.Arbitrary<infer T> ? T : never;
 
-// Start the longer property test first so other workers can cover the matrix alongside it.
+// Start the longer tests first so other workers can cover the matrix alongside them.
 test("generated answers survive signup and editing", async ({
   context,
   request,
@@ -50,6 +50,29 @@ test("generated answers survive signup and editing", async ({
   );
 });
 
+test("cancelling the only place promotes the first person in the queue", async ({
+  page,
+  context,
+  request,
+}) => {
+  const slug = await createEvent(request);
+  const waiting = await context.newPage();
+  const admitted = "You are in the quota Attendees at position 1/1.";
+
+  await confirmSignup(page, slug, "First");
+  await expect(page.getByText(admitted)).toBeVisible();
+
+  await confirmSignup(waiting, slug, "Second");
+  await expect(
+    waiting.getByText("You are in queue at position 1."),
+  ).toBeVisible();
+
+  await cancelSignup(page, slug);
+  await waiting.reload();
+  await expect(waiting.getByText(admitted)).toBeVisible();
+  await expect(waiting.getByLabel("Nickname")).toHaveValue("Second");
+});
+
 for (const initial of selections) {
   for (const edited of selections) {
     test(`signup snacks: ${initial.join("+") || "none"} → ${edited.join("+") || "none"}`, async ({
@@ -61,13 +84,15 @@ for (const initial of selections) {
   }
 }
 
-async function checkSignup(
-  page: Page,
-  request: APIRequestContext,
-  initial: string[],
-  edited: string[],
-  sample?: SignupSample,
-) {
+async function confirmSignup(page: Page, slug: string, nickname: string) {
+  await beginSignup(page, slug, nickname);
+  await page.getByLabel("Nickname").fill(nickname);
+  await page.getByRole("button", { name: "Submit", exact: true }).click();
+  await expect(page.getByText("Sign up saved!")).toBeVisible();
+  await page.reload();
+}
+
+async function createEvent(request: APIRequestContext, sample?: SignupSample) {
   const api = process.env.E2E_ILMO_URL!;
   const slug = "signup-" + randomUUID();
   const created = await request.post(api + "/api/admin/events", {
@@ -123,6 +148,11 @@ async function checkSignup(
   });
   expect(created.status(), await created.text()).toBe(201);
 
+  return slug;
+}
+
+async function beginSignup(page: Page, slug: string, name: string) {
+  const api = process.env.E2E_ILMO_URL!;
   // The production client bundle can contain the default public URL. Never
   // let a browser in this test send a signup outside the isolated container.
   await page.route("**/*", async (route) => {
@@ -137,15 +167,33 @@ async function checkSignup(
     return url.hostname === "127.0.0.1" ? route.continue() : route.abort();
   });
 
-  const eventPath = "/en/events/" + slug;
-  await page.goto(eventPath);
+  await page.goto("/en/events/" + slug);
   await page
     .getByRole("button", { name: "Sign up", exact: true })
     .first()
     .click();
-  await page.locator("#firstName").fill("Test");
+  await page.locator("#firstName").fill(name);
   await page.locator("#lastName").fill("User");
-  await page.locator("#email").fill("signup@example.com");
+  await page.locator("#email").fill(`${name}@example.com`);
+}
+
+async function cancelSignup(page: Page, slug: string) {
+  await page
+    .getByRole("button", { name: "Delete sign up", exact: true })
+    .click();
+  await page.locator("#confirm-delete button[type=submit]").click();
+  await expect(page).toHaveURL("/en/events/" + slug);
+}
+
+async function checkSignup(
+  page: Page,
+  request: APIRequestContext,
+  initial: string[],
+  edited: string[],
+  sample?: SignupSample,
+) {
+  const slug = await createEvent(request, sample);
+  await beginSignup(page, slug, "Test");
   const nickname = page.getByLabel("Nickname");
   const note = page.getByLabel("Note");
   await note.fill("$ACTION_ID_test");
@@ -181,17 +229,15 @@ async function checkSignup(
     }
   }
   const signupCount = async () => {
-    const response = await request.get(api + "/api/events/" + slug);
+    const response = await request.get(
+      process.env.E2E_ILMO_URL + "/api/events/" + slug,
+    );
     expect(response.ok()).toBe(true);
     return (await response.json()).quotas[0].signupCount;
   };
   expect(await signupCount()).toBe(1);
 
-  await page
-    .getByRole("button", { name: "Delete sign up", exact: true })
-    .click();
-  await page.locator("#confirm-delete button[type=submit]").click();
-  await expect(page).toHaveURL(eventPath);
+  await cancelSignup(page, slug);
   expect(await signupCount()).toBe(0);
   expect(await page.pageErrors()).toEqual([]);
 }
