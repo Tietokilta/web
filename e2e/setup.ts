@@ -50,6 +50,10 @@ async function mapConcurrent<T>(
 }
 
 export default async function setup() {
+  return setupWeb();
+}
+
+export async function setupWeb(ilmoUrl?: string) {
   // Phase timings, to see where CI spends its setup time
   const startedAt = performance.now();
   const mark = (phase: string) =>
@@ -242,7 +246,7 @@ export default async function setup() {
       AZURE_STORAGE_CONTAINER_NAME: "ci-e2e",
       AZURE_STORAGE_ACCOUNT_BASEURL: `${blobEndpoint}/ci/ci-e2e`,
       AZURE_STORAGE_ALLOW_CONTAINER_CREATE: "true",
-      NEXT_PUBLIC_ILMOMASIINA_URL: fakeIlmomasiina.url,
+      NEXT_PUBLIC_ILMOMASIINA_URL: ilmoUrl ?? fakeIlmomasiina.url,
       PAKUVARAUS_URL: fakePakuvaraus.url,
     };
 

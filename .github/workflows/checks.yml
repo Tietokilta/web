@@ -81,6 +81,9 @@ jobs:
           - browser: chromium
             part: 2/2
             args: --project=chromium --shard=2/2 --workers=4
+          - browser: chromium
+            part: signup
+            args: --config=playwright.signup.config.ts
           # The browserless HTTP checks only need to run once
           - browser: chromium
             part: http
