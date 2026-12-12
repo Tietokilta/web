@@ -272,11 +272,13 @@ test("an invoice survives failed uploads and can be corrected and sent", async (
       return route.fulfill({ status: 400, json: { errors: [null] } });
     if (attempts === 4)
       return route.fulfill({ status: 200, body: "<html>Sign in</html>" });
-    if (attempts === 5)
+    if (attempts === 5) return route.fulfill({ status: 413 });
+    if (attempts === 6)
       return route.fulfill({
         status: 422,
         json: {
           errors: [
+            [[["none"]], { message: "Check invoice" }],
             [
               [
                 ["key", "data"],
@@ -290,7 +292,7 @@ test("an invoice survives failed uploads and can be corrected and sent", async (
         },
       });
     const body = route.request().postDataBuffer()?.toString();
-    expect(body).toContain('"unit_price":123');
+    expect(body).toContain('"unit_price":123}');
     expect(body).toContain("test receipt");
     return route.fulfill({ status: 201, json: {} });
   });
@@ -315,15 +317,18 @@ test("an invoice survives failed uploads and can be corrected and sent", async (
     await expect(receipt).toHaveValue(/kuitti.png$/);
   }
   await submit.click();
+  await expect(page.getByText(/Pienennä liitteitä/)).toBeVisible();
+  await submit.click();
   await expect(
     page.locator('fieldset[name="rows"]').getByText("Invalid product"),
   ).toBeVisible();
+  await expect(page.getByText("Check invoice", { exact: true })).toBeVisible();
   await expect(field("rows.product")).toBeFocused();
   await field("rows.product").fill("Tee");
   await submit.click();
   await expect(field("subject")).toHaveValue("");
   await expect(receipt).toHaveValue("");
-  expect(attempts).toBe(6);
+  expect(attempts).toBe(7);
 });
 
 test("the van reservation form shows when the van is taken and month view fills its space", async ({

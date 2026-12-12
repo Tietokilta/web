@@ -133,7 +133,8 @@ function SubmitButton({
 }) {
   const t = useTranslations("invoicegenerator");
 
-  const messages = Object.values(formState?.errors ?? {});
+  const errors = formState?.errors;
+  const hasFieldErrors = errors && Object.keys(errors).length > 0;
 
   useEffect(() => {
     if (formState?.success === true) toast.success(t("Sent invoice"));
@@ -144,9 +145,12 @@ function SubmitButton({
       <Button className="w-full max-w-sm" type="submit" disabled={pending}>
         {t("Submit")}
       </Button>
-      {formState?.success === false ? (
+      {formState?.success === false &&
+      (!hasFieldErrors || formState.errorText) ? (
         <p data-form-status aria-live="polite" className="block text-red-600">
-          {formState.errorText || messages.join(" ") || t("Submission failed")}
+          {formState.tooLarge
+            ? t("Too large")
+            : formState.errorText || t("Submission failed")}
         </p>
       ) : null}
     </div>
@@ -367,9 +371,7 @@ function InvoiceGeneratorContent({ costPools }: { costPools: CostPool[] }) {
     const payloadSize = calculateFormDataSize(formData);
 
     if (payloadSize > MAX_PAYLOAD_SIZE) {
-      toast.error(
-        "Total form size exceeds 24MB limit. Please remove some files.",
-      );
+      toast.error(t("Too large"));
       return;
     }
 
@@ -406,7 +408,9 @@ function InvoiceGeneratorContent({ costPools }: { costPools: CostPool[] }) {
       inputWithError?.focus();
       if (inputWithError && document.activeElement === inputWithError) return;
     }
-    formRef.current?.querySelector("[data-form-status]")?.scrollIntoView();
+    formRef.current
+      ?.querySelector("[data-form-status]")
+      ?.scrollIntoView({ block: "center" });
 
     // Reset form on success (because it is not done automatically with handleSubmit)
     if (state?.success && formRef.current) {

@@ -9,12 +9,14 @@ import {
 const validationResponse = z.object({
   errors: z.array(
     z.tuple([
-      z.array(
-        z.union([
-          z.tuple([z.literal("key"), z.string()]),
-          z.tuple([z.literal("index"), z.string().regex(/^\d+$/)]),
-        ]),
-      ),
+      z
+        .array(
+          z.union([
+            z.tuple([z.literal("key"), z.string()]),
+            z.tuple([z.literal("index"), z.string().regex(/^\d+$/)]),
+          ]),
+        )
+        .catch([]),
       z.object({ message: z.string().min(1) }),
     ]),
   ),
@@ -81,9 +83,12 @@ export async function SaveAction(
     const res = await fetch(`${baseUrl}/invoices`, {
       method: "POST",
       body: data,
+      signal: AbortSignal.timeout(180_000),
     });
     // Only a created invoice confirms delivery. A redirect can end on a 200 HTML page.
     if (res.status === 201) return { success: true };
+
+    if (res.status === 413) return { success: false, tooLarge: true };
 
     const body: unknown = await res.json();
     const validation = validationResponse.safeParse(body);
@@ -96,6 +101,7 @@ export async function SaveAction(
     }
 
     const errors: Record<string, string> = {};
+    const generalErrors = [];
     for (const [path, detail] of validation.data.errors) {
       let key = "";
       for (const [type, value] of path) {
@@ -103,9 +109,14 @@ export async function SaveAction(
         else if (value !== "data" || key) key += key ? `.${value}` : value;
       }
       if (key === "address.street") key = "street_name";
-      errors[key.replace(/^address\./, "")] = detail.message;
+      key = key.replace(/^address\./, "");
+      if (key === "rows" || formData.has(key.replace(/\[\d+\]/, ""))) {
+        errors[key] = detail.message;
+      } else {
+        generalErrors.push(detail.message);
+      }
     }
-    return { success: false, errors };
+    return { success: false, errors, errorText: generalErrors.join(" ") };
   } catch {
     // Network failures and non-JSON proxy responses must leave the form intact.
     return { success: false };

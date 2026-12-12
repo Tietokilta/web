@@ -130,6 +130,8 @@ const en = {
     Attachments: "Attachments",
     Items: "Items",
     "Receipt/Product": "Receipt/Product",
+    "Too large":
+      "The invoice is too large. Reduce the attachment size and try again.",
     "Invalid price":
       "Enter a price between €0.01 and €21,474,836.47 to the nearest cent.",
     "Submission failed":

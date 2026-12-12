@@ -1,10 +1,10 @@
 import { test, expect } from "@playwright/test";
 import sharp from "sharp";
-import { GenericContainer, Wait } from "testcontainers";
 import {
   priceInCents,
   SaveAction,
 } from "../apps/web/src/lib/api/external/laskugeneraattori/actions";
+import { invoiceContainer } from "./containers";
 
 test("invoice prices preserve exact cents and reject fractions of a cent", () => {
   for (let i = 1; i <= 1000; i++) {
@@ -34,22 +34,8 @@ test("invoice prices preserve exact cents and reject fractions of a cent", () =>
   }
 });
 
-// renovate: datasource=docker
-const GENERATOR =
-  "ghcr.io/tietokilta/laskugeneraattori:latest@sha256:7fb8837b411222a1ef5b186c58d07177fd3567ae214f3a2ea7fa47c14e96dc41";
-
 test("the Rust invoice generator validates and accepts the form with a receipt", async () => {
-  const generator = await new GenericContainer(GENERATOR)
-    .withEnvironment({
-      MAILGUN_DISABLE: "true",
-      BIND_ADDR: "0.0.0.0",
-      CMS_URL: "http://127.0.0.1:1",
-    })
-    // With email disabled the generator writes the resulting PDF here.
-    .withTmpFs({ "/tmp": "rw" })
-    .withExposedPorts(3000)
-    .withWaitStrategy(Wait.forHttp("/health", 3000))
-    .start();
+  const generator = await invoiceContainer().start();
   try {
     const url = `http://${generator.getHost()}:${generator.getMappedPort(3000)}`;
     const form = new FormData();

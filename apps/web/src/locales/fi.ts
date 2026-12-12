@@ -130,6 +130,7 @@ const fi = {
     Attachments: "Liitteet",
     Items: "Erittely",
     "Receipt/Product": "Kuitti/Tuote",
+    "Too large": "Lasku on liian suuri. Pienennä liitteitä ja yritä uudelleen.",
     "Invalid price":
       "Anna hinta sentin tarkkuudella väliltä 0,01–21 474 836,47 €.",
     "Submission failed":
