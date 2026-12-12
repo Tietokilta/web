@@ -260,14 +260,19 @@ test("invoice prices show the error for each row and focus the first", async ({
   await page.locator('fieldset[name="rows"]').getByText("Add").click();
   await field("rows.product").last().fill("Milk");
   const prices = field("rows.unit_price");
+  await prices.first().fill("12,5000");
+  await prices.first().blur();
+  await expect(prices.first()).toHaveValue("12.50");
   await prices.first().fill("1,234.56");
   await prices.last().fill("1.500");
+  await prices.last().blur();
+  await expect(prices.last()).toHaveValue("1.500");
   await page.getByRole("button", { name: "Submit", exact: true }).click();
   await expect(prices.first()).toHaveAccessibleDescription(
     "Enter a number such as 12.34.",
   );
   await expect(prices.last()).toHaveAccessibleDescription(
-    "Use at most two decimal places.",
+    "Use two decimal places and no thousands separators.",
   );
   await expect(prices.first()).toBeFocused();
 });
@@ -325,17 +330,29 @@ test("an invoice survives failed uploads and can be corrected and sent", async (
 
   const price = field("rows.unit_price");
   await expect(price).toHaveAttribute("inputmode", "decimal");
+  for (const [raw, formatted] of [
+    ["12", "12,00"],
+    ["12.5", "12,50"],
+    ["12,50", "12,50"],
+    ["12.5000", "12,50"],
+  ]) {
+    await price.fill(raw);
+    await expect(price).toHaveValue(raw);
+    await price.blur();
+    await expect(price).toHaveValue(formatted);
+  }
   for (const [value, message] of [
     ["", "Anna hinta."],
     ["0", "Hinnan on oltava suurempi kuin nolla."],
-    ["1,000", "Käytä enintään kahta desimaalia."],
+    ["1,000", /ilman tuhaterottimia/],
+    ["12,345", "Käytä enintään kahta desimaalia."],
     ["1.234,56", /esimerkiksi 12,34/],
     ["21474836,48", /enintään 21 474 836,47 €/],
   ] as const) {
     await price.fill(value);
-    await submit.click();
+    await price.blur();
+    await expect(price).toHaveValue(value);
     await expect(price).toHaveAccessibleDescription(message);
-    await expect(price).toBeFocused();
   }
   expect(attempts).toBe(0);
   await price.clear();
@@ -360,8 +377,8 @@ test("an invoice survives failed uploads and can be corrected and sent", async (
   await expect(field("rows.product")).toBeFocused();
   await field("rows.product").fill("Tee");
   await price.clear();
-  await price.pressSequentially("12.34");
-  await submit.click();
+  await price.pressSequentially("12.3400");
+  await price.press("Enter");
   await expect(field("subject")).toHaveValue("");
   await expect(receipt).toHaveValue("");
   expect(attempts).toBe(7);

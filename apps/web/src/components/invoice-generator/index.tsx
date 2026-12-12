@@ -20,9 +20,16 @@ import type { Locale } from "@i18n/routing";
 import { useIsAndroidFirefox } from "@lib/use-is-android-firefox";
 import type { CostPool } from "@payload-types";
 import { env } from "../../env";
-import { SaveAction } from "../../lib/api/external/laskugeneraattori/actions";
+import {
+  priceSchema,
+  SaveAction,
+} from "../../lib/api/external/laskugeneraattori/actions";
 import { type InvoiceGeneratorFormState } from "../../lib/api/external/laskugeneraattori/index";
-import { NextIntlClientProvider, useTranslations } from "../../locales/client";
+import {
+  NextIntlClientProvider,
+  useLocale,
+  useTranslations,
+} from "../../locales/client";
 import { locales, type Messages } from "../../locales/index";
 
 const MAX_PAYLOAD_SIZE = 24 * 1024 * 1024; // 24MB in bytes
@@ -242,21 +249,24 @@ function ErrorMessageBlock({
   children,
   elementName,
   formState,
+  message: override,
 }: {
   children: ReactNode;
   elementName: string;
   formState: InvoiceGeneratorFormState | null;
+  message?: string;
 }) {
+  const message = override ?? formState?.errors?.[elementName];
   return (
     <div>
       {children}
-      {formState?.errors?.[elementName] ? (
+      {message ? (
         <span
           id={`${elementName}-error`}
           aria-live="polite"
           className="block text-red-600"
         >
-          {formState.errors[elementName]}
+          {message}
         </span>
       ) : null}
     </div>
@@ -273,7 +283,14 @@ function InvoiceItem({
   const t = useTranslations("invoicegenerator");
 
   const priceId = `rows[${index.toString()}].unit_price`;
-  const invalid = Boolean(state?.errors?.[priceId]);
+  const locale = useLocale();
+  // Edits supersede the last submit error until a new submission completes.
+  const [feedback, setFeedback] = useState<{
+    state: typeof state;
+    message: string;
+  }>();
+  const message =
+    feedback?.state === state ? feedback.message : state?.errors?.[priceId];
   return (
     <fieldset className="flex">
       <span className="mr-1 w-3/5 grow">
@@ -292,7 +309,11 @@ function InvoiceItem({
         </ErrorMessageBlock>
       </span>
       <span className="mr-1 w-2/5 grow">
-        <ErrorMessageBlock elementName={priceId} formState={state}>
+        <ErrorMessageBlock
+          elementName={priceId}
+          formState={state}
+          message={message}
+        >
           <InputRow
             label={t("Unit price")}
             inputMode="decimal"
@@ -301,8 +322,21 @@ function InvoiceItem({
             name="rows.unit_price"
             id={priceId}
             aria-required="true"
-            aria-invalid={invalid}
-            aria-describedby={invalid ? `${priceId}-error` : undefined}
+            aria-invalid={Boolean(message)}
+            aria-describedby={message ? `${priceId}-error` : undefined}
+            onChange={() => setFeedback({ state, message: "" })}
+            onBlur={({ currentTarget }) => {
+              const price = priceSchema(t).safeParse(currentTarget.value);
+              if (!price.success) {
+                setFeedback({ state, message: price.error.issues[0].message });
+                return;
+              }
+              currentTarget.value = (price.data / 100).toLocaleString(locale, {
+                useGrouping: false,
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              });
+            }}
             unit="€"
           />
         </ErrorMessageBlock>

@@ -25,6 +25,7 @@ const validationResponse = z.object({
 type PriceMessage =
   | "Price required"
   | "Price format"
+  | "Price ambiguous"
   | "Price precision"
   | "Price positive"
   | "Price too high";
@@ -39,13 +40,19 @@ export function priceSchema(t: (key: PriceMessage) => string) {
       .transform((value) => value.replace(",", "."))
       .pipe(z.string().regex(/^\d*(?:\.\d+)?$/, t("Price format")))
       .transform((value) => value.split("."))
+      .refine(([, fraction = ""]) => /^0*$/.test(fraction.slice(2)), {
+        message: t("Price precision"),
+        abort: true,
+      })
+      // A single group such as 1,500 could also mean 1500 euros.
       .refine(
-        ([, fraction]) => !fraction || fraction.length <= 2,
-        t("Price precision"),
+        ([euros, fraction]) =>
+          fraction?.length !== 3 || !/^[1-9]\d{0,2}$/.test(euros),
+        t("Price ambiguous"),
       )
       // Build exact cents as digits. Rust accepts positive i32 values.
       .transform(([euros, fraction = ""]) =>
-        Number(euros + fraction.padEnd(2, "0")),
+        Number(euros + fraction.slice(0, 2).padEnd(2, "0")),
       )
       .pipe(
         z

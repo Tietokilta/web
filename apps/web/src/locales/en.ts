@@ -134,6 +134,7 @@ const en = {
       "The invoice is too large. Reduce the attachment size and try again.",
     "Price required": "Enter a price.",
     "Price format": "Enter a number such as 12.34.",
+    "Price ambiguous": "Use two decimal places and no thousands separators.",
     "Price precision": "Use at most two decimal places.",
     "Price positive": "The price must be greater than zero.",
     "Price too high": "The maximum unit price is €21 474 836.47.",

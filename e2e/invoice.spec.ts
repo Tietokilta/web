@@ -15,10 +15,13 @@ test("invoice prices preserve exact cents and reject fractions of a cent", () =>
       (i % 2 ? "," : ".") +
       (cents % 100).toString().padStart(2, "0");
     expect(schema.parse(price)).toBe(cents);
-    expect(schema.safeParse(price + "0").success).toBe(false);
+    expect(schema.parse(price + "00")).toBe(cents);
+    expect(schema.safeParse(price + "001").success).toBe(false);
   }
   expect(schema.parse(".01")).toBe(1);
   expect(schema.parse(" 1,2 ")).toBe(120);
+  expect(schema.parse("0,500")).toBe(50);
+  expect(schema.parse("1234.560")).toBe(123456);
   expect(schema.parse("21474836.47")).toBe(2147483647);
   for (const [message, inputs] of Object.entries({
     "Price required": [undefined, "", "  "],
@@ -34,11 +37,14 @@ test("invoice prices preserve exact cents and reject fractions of a cent", () =>
       ".",
       "1,",
     ],
-    "Price precision": ["1,000", "1,500", "1.500", "1.230", "1.001"],
+    "Price ambiguous": ["1,000", "1,500", "1.500", "1.230"],
+    "Price precision": ["1.001", "12,345", "12.0001"],
     "Price too high": ["21474836.48", "9".repeat(400)],
   })) {
     for (const input of inputs) {
-      expect(schema.safeParse(input).error?.issues[0].message).toBe(message);
+      expect(
+        schema.safeParse(input).error?.issues.map((issue) => issue.message),
+      ).toEqual([message]);
     }
   }
 });
