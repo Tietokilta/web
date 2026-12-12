@@ -14,14 +14,22 @@ import {
   useRef,
   useId,
 } from "react";
-import { useFormStatus, requestFormReset } from "react-dom";
+import { requestFormReset } from "react-dom";
 import { toast } from "sonner";
 import type { Locale } from "@i18n/routing";
 import { useIsAndroidFirefox } from "@lib/use-is-android-firefox";
 import type { CostPool } from "@payload-types";
-import { SaveAction } from "../../lib/api/external/laskugeneraattori/actions";
+import { env } from "../../env";
+import {
+  priceSchema,
+  SaveAction,
+} from "../../lib/api/external/laskugeneraattori/actions";
 import { type InvoiceGeneratorFormState } from "../../lib/api/external/laskugeneraattori/index";
-import { NextIntlClientProvider, useTranslations } from "../../locales/client";
+import {
+  NextIntlClientProvider,
+  useLocale,
+  useTranslations,
+} from "../../locales/client";
 import { locales, type Messages } from "../../locales/index";
 
 const MAX_PAYLOAD_SIZE = 24 * 1024 * 1024; // 24MB in bytes
@@ -124,13 +132,16 @@ function CostPoolRow({ costPools }: { costPools: CostPool[] }) {
 }
 
 function SubmitButton({
+  pending,
   formState,
 }: {
+  pending: boolean;
   formState: InvoiceGeneratorFormState | null;
 }) {
   const t = useTranslations("invoicegenerator");
-  const { pending } = useFormStatus();
-  const errorKeys = formState?.errors ? Object.keys(formState.errors) : [];
+
+  const errors = formState?.errors;
+  const hasFieldErrors = errors && Object.keys(errors).length > 0;
 
   useEffect(() => {
     if (formState?.success === true) toast.success(t("Sent invoice"));
@@ -141,9 +152,12 @@ function SubmitButton({
       <Button className="w-full max-w-sm" type="submit" disabled={pending}>
         {t("Submit")}
       </Button>
-      {formState?.success === false && errorKeys.length === 0 ? (
+      {formState?.success === false &&
+      (!hasFieldErrors || formState.errorText) ? (
         <p data-form-status aria-live="polite" className="block text-red-600">
-          {formState.errorText}
+          {formState.tooLarge
+            ? t("Too large")
+            : formState.errorText || t("Submission failed")}
         </p>
       ) : null}
     </div>
@@ -235,17 +249,24 @@ function ErrorMessageBlock({
   children,
   elementName,
   formState,
+  message: override,
 }: {
   children: ReactNode;
   elementName: string;
   formState: InvoiceGeneratorFormState | null;
+  message?: string;
 }) {
+  const message = override ?? formState?.errors?.[elementName];
   return (
     <div>
       {children}
-      {formState?.errors?.[elementName] ? (
-        <span aria-live="polite" className="block text-red-600">
-          {formState.errors[elementName]}
+      {message ? (
+        <span
+          id={`${elementName}-error`}
+          aria-live="polite"
+          className="block text-red-600"
+        >
+          {message}
         </span>
       ) : null}
     </div>
@@ -261,6 +282,15 @@ function InvoiceItem({
 }) {
   const t = useTranslations("invoicegenerator");
 
+  const priceId = `rows[${index.toString()}].unit_price`;
+  const locale = useLocale();
+  // Edits supersede the last submit error until a new submission completes.
+  const [feedback, setFeedback] = useState<{
+    state: typeof state;
+    message: string;
+  }>();
+  const message =
+    feedback?.state === state ? feedback.message : state?.errors?.[priceId];
   return (
     <fieldset className="flex">
       <span className="mr-1 w-3/5 grow">
@@ -280,17 +310,33 @@ function InvoiceItem({
       </span>
       <span className="mr-1 w-2/5 grow">
         <ErrorMessageBlock
-          elementName={`rows[${index.toString()}].unit_price`}
+          elementName={priceId}
           formState={state}
+          message={message}
         >
           <InputRow
             label={t("Unit price")}
-            type="number"
+            inputMode="decimal"
+            autoComplete="off"
+            spellCheck={false}
             name="rows.unit_price"
-            id={`rows[${index.toString()}].unit_price`}
-            required
-            step={0.01}
-            min={0}
+            id={priceId}
+            aria-required="true"
+            aria-invalid={Boolean(message)}
+            aria-describedby={message ? `${priceId}-error` : undefined}
+            onChange={() => setFeedback({ state, message: "" })}
+            onBlur={({ currentTarget }) => {
+              const price = priceSchema(t).safeParse(currentTarget.value);
+              if (!price.success) {
+                setFeedback({ state, message: price.error.issues[0].message });
+                return;
+              }
+              currentTarget.value = (price.data / 100).toLocaleString(locale, {
+                useGrouping: false,
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              });
+            }}
             unit="€"
           />
         </ErrorMessageBlock>
@@ -339,8 +385,11 @@ function AttachmentRow({
 }
 
 function InvoiceGeneratorContent({ costPools }: { costPools: CostPool[] }) {
-  const [state, formAction] = useActionState(SaveAction, null);
   const t = useTranslations("invoicegenerator");
+  const [state, formAction, pending] = useActionState(
+    SaveAction.bind(null, env.NEXT_PUBLIC_LASKUGENERAATTORI_URL, t),
+    null,
+  );
   const formRef = useRef<HTMLFormElement>(null);
   const isAndroidFirefox = useIsAndroidFirefox();
 
@@ -356,9 +405,7 @@ function InvoiceGeneratorContent({ costPools }: { costPools: CostPool[] }) {
     const payloadSize = calculateFormDataSize(formData);
 
     if (payloadSize > MAX_PAYLOAD_SIZE) {
-      toast.error(
-        "Total form size exceeds 24MB limit. Please remove some files.",
-      );
+      toast.error(t("Too large"));
       return;
     }
 
@@ -388,14 +435,18 @@ function InvoiceGeneratorContent({ costPools }: { costPools: CostPool[] }) {
   useEffect(() => {
     const errorFields = state?.errors ? Object.keys(state.errors) : [];
     if (errorFields.length !== 0) {
-      const lastErrorField = errorFields[errorFields.length - 1];
+      const firstErrorField = errorFields[0];
       const inputWithError =
-        (document.getElementsByName(lastErrorField)[0] as HTMLElement | null) ??
-        document.getElementById(lastErrorField);
-      inputWithError?.focus();
-    } else {
-      document.querySelector("[data-form-status]")?.scrollIntoView();
+        (document.getElementsByName(
+          firstErrorField,
+        )[0] as HTMLElement | null) ?? document.getElementById(firstErrorField);
+      inputWithError?.scrollIntoView({ block: "center" });
+      inputWithError?.focus({ preventScroll: true });
+      if (inputWithError && document.activeElement === inputWithError) return;
     }
+    formRef.current
+      ?.querySelector("[data-form-status]")
+      ?.scrollIntoView({ block: "center" });
 
     // Reset form on success (because it is not done automatically with handleSubmit)
     if (state?.success && formRef.current) {
@@ -533,7 +584,7 @@ function InvoiceGeneratorContent({ costPools }: { costPools: CostPool[] }) {
         <Checkbox id="confirmation-checkbox" className="my-auto" required />
       </div>
       <fieldset>
-        <SubmitButton formState={state} />
+        <SubmitButton formState={state} pending={pending} />
       </fieldset>
     </Form>
   );

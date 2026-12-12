@@ -10,6 +10,22 @@ const MONGO_IMAGE =
 const AZURITE_IMAGE =
   "mcr.microsoft.com/azure-storage/azurite:3.35.0@sha256:647c63a91102a9d8e8000aab803436e1fc85fbb285e7ce830a82ee5d6661cf37";
 
+// renovate: datasource=docker
+const GENERATOR =
+  "ghcr.io/tietokilta/laskugeneraattori:latest@sha256:7fb8837b411222a1ef5b186c58d07177fd3567ae214f3a2ea7fa47c14e96dc41";
+
+export const invoiceContainer = () =>
+  new GenericContainer(GENERATOR)
+    .withEnvironment({
+      MAILGUN_DISABLE: "true",
+      BIND_ADDR: "0.0.0.0",
+      CMS_URL: "http://127.0.0.1:1",
+    })
+    // With email disabled the generator writes the resulting PDF here.
+    .withTmpFs({ "/tmp": "rw" })
+    .withExposedPorts(3000)
+    .withWaitStrategy(Wait.forHttp("/health", 3000));
+
 export const AZURITE_ACCOUNT = "ci";
 export const AZURITE_KEY = "Y2ktc21va2UtdGVzdC1rZXk=";
 

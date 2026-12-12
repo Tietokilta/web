@@ -1,6 +1,7 @@
 export interface InvoiceGeneratorFormState {
   success?: boolean;
   errorText?: string;
+  tooLarge?: boolean;
   errors?: Partial<Record<string, string>>;
 }
 

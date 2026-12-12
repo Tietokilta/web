@@ -230,6 +230,160 @@ test("the invoice generator form renders", async ({ page }) => {
   ).toBeVisible();
 });
 
+async function fillInvoice(page: Page) {
+  const field = (name: string) => page.locator(`form [name="${name}"]`);
+  for (const [name, value] of Object.entries({
+    recipient_name: "Test User",
+    recipient_email: "test@example.com",
+    phone_number: "+358401234567",
+    street_name: "Test Street 1",
+    city: "Espoo",
+    zip: "02150",
+    subject: "Kahvi ☕",
+    description: "Test receipt",
+    bank_account_number: "FI21 1234 5600 0007 85",
+    "rows.product": "Kahvi",
+  }))
+    await field(name).fill(value);
+  if (await field("cost_pool").count())
+    await field("cost_pool").selectOption({ index: 1 });
+  await page.locator("#confirmation-checkbox").click();
+  return field;
+}
+
+test("invoice prices show the error for each row and focus the first", async ({
+  page,
+}) => {
+  await page.route("**/invoices", (route) => route.abort());
+  await page.goto("/en/invoice-generator");
+  const field = await fillInvoice(page);
+  await page.locator('fieldset[name="rows"]').getByText("Add").click();
+  await field("rows.product").last().fill("Milk");
+  const prices = field("rows.unit_price");
+  await prices.first().fill("12,5000");
+  await prices.first().blur();
+  await expect(prices.first()).toHaveValue("12.50");
+  await prices.first().fill("1,234.56");
+  await prices.last().fill("1.500");
+  await prices.last().blur();
+  await expect(prices.last()).toHaveValue("1.500");
+  await page.getByRole("button", { name: "Submit", exact: true }).click();
+  await expect(prices.first()).toHaveAccessibleDescription(
+    "Enter a number such as 12.34.",
+  );
+  await expect(prices.last()).toHaveAccessibleDescription(
+    "Use two decimal places and no thousands separators.",
+  );
+  await expect(prices.first()).toBeFocused();
+});
+
+test("an invoice survives failed uploads and can be corrected and sent", async ({
+  page,
+}) => {
+  await page.goto("/fi/laskugeneraattori");
+  const submit = page.getByRole("button", { name: "Lähetä", exact: true });
+  const field = await fillInvoice(page);
+  await page.locator('fieldset[name="attachments"]').getByText("Lisää").click();
+  await field("attachment_descriptions").fill("Kuitti");
+  const receipt = page.locator('input[name="attachments"]');
+  await receipt.setInputFiles({
+    name: "kuitti.png",
+    mimeType: "image/png",
+    buffer: Buffer.from("test receipt"),
+  });
+  let attempts = 0;
+  await page.route("**/invoices", async (route) => {
+    attempts++;
+    expect(route.request().postDataBuffer()?.toString()).toContain(
+      '"unit_price":1234}',
+    );
+    if (attempts === 1) return route.abort();
+    if (attempts === 2)
+      return route.fulfill({ status: 502, body: "<html>Bad gateway</html>" });
+    if (attempts === 3)
+      return route.fulfill({ status: 400, json: { errors: [null] } });
+    if (attempts === 4)
+      return route.fulfill({ status: 200, body: "<html>Sign in</html>" });
+    if (attempts === 5) return route.fulfill({ status: 413 });
+    if (attempts === 6)
+      return route.fulfill({
+        status: 422,
+        json: {
+          errors: [
+            [[["none"]], { message: "Check invoice" }],
+            [
+              [
+                ["key", "data"],
+                ["key", "rows"],
+                ["index", "0"],
+                ["key", "product"],
+              ],
+              { message: "Invalid product" },
+            ],
+          ],
+        },
+      });
+    const body = route.request().postDataBuffer()?.toString();
+    expect(body).toContain("test receipt");
+    return route.fulfill({ status: 201, json: {} });
+  });
+
+  const price = field("rows.unit_price");
+  await expect(price).toHaveAttribute("inputmode", "decimal");
+  for (const [raw, formatted] of [
+    ["12", "12,00"],
+    ["12.5", "12,50"],
+    ["12,50", "12,50"],
+    ["12.5000", "12,50"],
+  ]) {
+    await price.fill(raw);
+    await expect(price).toHaveValue(raw);
+    await price.blur();
+    await expect(price).toHaveValue(formatted);
+  }
+  for (const [value, message] of [
+    ["", "Anna hinta."],
+    ["0", "Hinnan on oltava suurempi kuin nolla."],
+    ["1,000", /ilman tuhaterottimia/],
+    ["12,345", "Käytä enintään kahta desimaalia."],
+    ["1.234,56", /esimerkiksi 12,34/],
+    ["21474836,48", /enintään 21 474 836,47 €/],
+  ] as const) {
+    await price.fill(value);
+    await price.blur();
+    await expect(price).toHaveValue(value);
+    await expect(price).toHaveAccessibleDescription(message);
+  }
+  expect(attempts).toBe(0);
+  await price.clear();
+  await price.pressSequentially("12,34");
+  await expect(price).toHaveValue("12,34");
+
+  for (let attempt = 1; attempt <= 4; attempt++) {
+    await submit.click();
+    await expect.poll(() => attempts).toBe(attempt);
+    await expect(submit).toBeEnabled();
+    await expect(page.getByText(/Lähetystä ei voitu vahvistaa/)).toBeVisible();
+    await expect(field("subject")).toHaveValue("Kahvi ☕");
+    await expect(receipt).toHaveValue(/kuitti.png$/);
+  }
+  await submit.click();
+  await expect(page.getByText(/Pienennä liitteitä/)).toBeVisible();
+  await submit.click();
+  await expect(
+    page.locator('fieldset[name="rows"]').getByText("Invalid product"),
+  ).toBeVisible();
+  await expect(page.getByText("Check invoice", { exact: true })).toBeVisible();
+  await expect(field("rows.product")).toBeFocused();
+  await field("rows.product").fill("Tee");
+  await price.clear();
+  await price.pressSequentially("12.3400");
+  await price.press("Enter");
+  await expect(field("subject")).toHaveValue("");
+  await expect(receipt).toHaveValue("");
+  expect(attempts).toBe(7);
+});
+
 test("the van reservation form shows when the van is taken and month view fills its space", async ({
   page,
 }) => {

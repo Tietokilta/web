@@ -1,68 +1,90 @@
 "use client";
 
-import { env } from "../../../../env";
+import { z } from "zod";
 import {
   type InvoiceGeneratorFormState,
   type LaskugeneraattoriRequest,
 } from "./index";
 
-type PathSegment = ["key", string] | ["index", number];
+const validationResponse = z.object({
+  errors: z.array(
+    z.tuple([
+      z
+        .array(
+          z.union([
+            z.tuple([z.literal("key"), z.string()]),
+            z.tuple([z.literal("index"), z.string().regex(/^\d+$/)]),
+          ]),
+        )
+        .catch([]),
+      z.object({ message: z.string().min(1) }),
+    ]),
+  ),
+});
 
-type ErrorTuple = [
-  PathSegment[],
-  {
-    message: string;
-  },
-];
+type PriceMessage =
+  | "Price required"
+  | "Price format"
+  | "Price ambiguous"
+  | "Price precision"
+  | "Price positive"
+  | "Price too high";
 
-interface ErrorResponse {
-  errors?: ErrorTuple[];
+export function priceSchema(t: (key: PriceMessage) => string) {
+  return (
+    z
+      .string({ error: t("Price required") })
+      .trim()
+      .min(1, t("Price required"))
+      .refine((value) => !value.startsWith("-"), t("Price positive"))
+      .transform((value) => value.replace(",", "."))
+      .pipe(z.string().regex(/^\d*(?:\.\d+)?$/, t("Price format")))
+      .transform((value) => value.split("."))
+      .refine(([, fraction = ""]) => /^0*$/.test(fraction.slice(2)), {
+        message: t("Price precision"),
+        abort: true,
+      })
+      // A single group such as 1,500 could also mean 1500 euros.
+      .refine(
+        ([euros, fraction]) =>
+          fraction?.length !== 3 || !/^[1-9]\d{0,2}$/.test(euros),
+        t("Price ambiguous"),
+      )
+      // Build exact cents as digits. Rust accepts positive i32 values.
+      .transform(([euros, fraction = ""]) =>
+        Number(euros + fraction.slice(0, 2).padEnd(2, "0")),
+      )
+      .pipe(
+        z
+          .number({ error: t("Price too high") })
+          .positive(t("Price positive"))
+          .max(2_147_483_647, t("Price too high")),
+      )
+  );
 }
 
-// https://stackoverflow.com/a/22015930
-const zip = <T>(...arr: T[][]) =>
-  Array(Math.max(...arr.map((a) => a.length)))
-    .fill(0)
-    .map((_, i) => arr.map((a) => a[i]));
-
-const laskugeneraattoriBaseUrl = env.NEXT_PUBLIC_LASKUGENERAATTORI_URL;
-
 export async function SaveAction(
+  baseUrl: string,
+  t: (key: PriceMessage) => string,
   currentState: unknown,
   formData: FormData,
 ): Promise<InvoiceGeneratorFormState> {
-  const product = formData.getAll("rows.product");
-  const unitPrice = formData.getAll("rows.unit_price");
-
-  const rows = zip(product, unitPrice).map((row) => {
-    // Safe conversion to cents without floating-point arithmetic
-    const unitPriceString = row[1] as string;
-    const decimalSeparator = unitPriceString.includes(".") ? "." : ",";
-    const unitPriceStringParts = unitPriceString.split(decimalSeparator, 2);
-
-    // Sanity check, the browser form validation should not allow too precise values
-    if (unitPriceStringParts[1]?.length > 2) {
-      throw Error("Too precise unit price");
+  const products = formData.getAll("rows.product");
+  const prices = formData.getAll("rows.unit_price");
+  const parsed = priceSchema(t)
+    .array()
+    .safeParse(products.map((_, index) => prices[index]));
+  if (!parsed.success) {
+    const errors: Record<string, string> = {};
+    for (const issue of parsed.error.issues) {
+      errors[`rows[${String(issue.path[0])}].unit_price`] = issue.message;
     }
-
-    const bigIntCents =
-      unitPriceStringParts.length > 1
-        ? BigInt(unitPriceStringParts[1].padEnd(2, "0"))
-        : BigInt(0);
-
-    const bigIntUnitPrice =
-      BigInt(unitPriceStringParts[0]) * BigInt("100") + bigIntCents;
-
-    // Shouldn't ever happen
-    if (bigIntUnitPrice > BigInt(Number.MAX_SAFE_INTEGER)) {
-      throw Error("Too large unit price");
-    }
-
-    return {
-      product: row[0] as string,
-      unit_price: Number(bigIntUnitPrice),
-    };
-  });
+    return { success: false, errors };
+  }
+  const rows = products.map((product, index) => ({
+    product: product as string,
+    unit_price: parsed.data[index],
+  }));
 
   const attachments = formData.getAll("attachments") as File[];
 
@@ -92,48 +114,46 @@ export async function SaveAction(
     data.append("attachments", attachment);
   });
 
-  const res = await fetch(`${laskugeneraattoriBaseUrl}/invoices`, {
-    method: "post",
-    body: data,
-  });
+  try {
+    const res = await fetch(`${baseUrl}/invoices`, {
+      method: "POST",
+      body: data,
+      signal: AbortSignal.timeout(180_000),
+    });
+    // Only a created invoice confirms delivery. A redirect can end on a 200 HTML page.
+    if (res.status === 201) return { success: true };
 
-  if (res.ok) {
-    return {
-      success: true,
-    };
-  }
+    if (res.status === 413) return { success: false, tooLarge: true };
 
-  const body = await res.text();
-
-  function tryParse(): ErrorTuple[] {
-    try {
-      const errorResponse = JSON.parse(body) as ErrorResponse;
-      return errorResponse.errors ?? [];
-    } catch {
-      return [];
+    const body: unknown = await res.json();
+    const validation = validationResponse.safeParse(body);
+    if (!validation.success) {
+      const error = z.object({ error: z.string() }).safeParse(body);
+      return {
+        success: false,
+        errorText: res.status === 400 ? error.data?.error : undefined,
+      };
     }
-  }
 
-  const rawErrors = tryParse();
-  const parsedErrors: Record<string, string> = {};
-
-  for (const [path, errorDetail] of rawErrors) {
-    let key = "";
-    for (const [segmentType, segmentValue] of path) {
-      if (segmentType === "key") {
-        if (segmentValue === "data" && key === "") continue;
-        if (key !== "") key += ".";
-        key += segmentValue;
-      } else if (segmentType === "index") {
-        key += `[${segmentValue}]`;
+    const errors: Record<string, string> = {};
+    const generalErrors = [];
+    for (const [path, detail] of validation.data.errors) {
+      let key = "";
+      for (const [type, value] of path) {
+        if (type === "index") key += `[${value}]`;
+        else if (value !== "data" || key) key += key ? `.${value}` : value;
+      }
+      if (key === "address.street") key = "street_name";
+      key = key.replace(/^address\./, "");
+      if (key === "rows" || formData.has(key.replace(/\[\d+\]/, ""))) {
+        errors[key] = detail.message;
+      } else {
+        generalErrors.push(detail.message);
       }
     }
-    parsedErrors[key] = errorDetail.message;
+    return { success: false, errors, errorText: generalErrors.join(" ") };
+  } catch {
+    // Network failures and non-JSON proxy responses must leave the form intact.
+    return { success: false };
   }
-
-  return {
-    success: false,
-    errorText: body,
-    errors: parsedErrors,
-  };
 }

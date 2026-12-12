@@ -130,6 +130,16 @@ const fi = {
     Attachments: "Liitteet",
     Items: "Erittely",
     "Receipt/Product": "Kuitti/Tuote",
+    "Too large": "Lasku on liian suuri. Pienennä liitteitä ja yritä uudelleen.",
+    "Price required": "Anna hinta.",
+    "Price format": "Anna hinta numeroina, esimerkiksi 12,34.",
+    "Price ambiguous":
+      "Kirjoita hinta ilman tuhaterottimia ja käytä kahta desimaalia.",
+    "Price precision": "Käytä enintään kahta desimaalia.",
+    "Price positive": "Hinnan on oltava suurempi kuin nolla.",
+    "Price too high": "Yksikköhinta voi olla enintään 21 474 836,47 €.",
+    "Submission failed":
+      "Lähetystä ei voitu vahvistaa. Tiedot ovat edelleen lomakkeella. Tarkista ennen uutta yritystä, saapuiko lasku perille.",
     "Sent invoice": "Lasku lähetetty",
     Remove: "Poista",
     Add: "Lisää",
