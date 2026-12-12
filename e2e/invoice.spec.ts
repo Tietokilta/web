@@ -1,36 +1,45 @@
 import { test, expect } from "@playwright/test";
 import sharp from "sharp";
 import {
-  priceInCents,
+  priceSchema,
   SaveAction,
 } from "../apps/web/src/lib/api/external/laskugeneraattori/actions";
 import { invoiceContainer } from "./containers";
 
 test("invoice prices preserve exact cents and reject fractions of a cent", () => {
+  const schema = priceSchema((key) => key);
   for (let i = 1; i <= 1000; i++) {
     const cents = i * 7919;
     const price =
       Math.floor(cents / 100).toString() +
       (i % 2 ? "," : ".") +
-      (cents % 100).toString().padStart(2, "0") +
-      "0".repeat(i % 5);
-    expect(priceInCents(price)).toBe(cents);
-    expect(priceInCents(price + "1")).toBeUndefined();
+      (cents % 100).toString().padStart(2, "0");
+    expect(schema.parse(price)).toBe(cents);
+    expect(schema.safeParse(price + "0").success).toBe(false);
   }
-  expect(priceInCents(".01")).toBe(1);
-  expect(priceInCents("21474836.47")).toBe(2147483647);
-  for (const price of [
-    undefined,
-    "",
-    "0",
-    "-1",
-    "1e2",
-    "1.2.3",
-    "1,2.3",
-    "21474836.48",
-    "9".repeat(400),
-  ]) {
-    expect(priceInCents(price)).toBeUndefined();
+  expect(schema.parse(".01")).toBe(1);
+  expect(schema.parse(" 1,2 ")).toBe(120);
+  expect(schema.parse("21474836.47")).toBe(2147483647);
+  for (const [message, inputs] of Object.entries({
+    "Price required": [undefined, "", "  "],
+    "Price positive": ["0", "-1", "0,00"],
+    "Price format": [
+      "1e2",
+      "1.2.3",
+      "1,2.3",
+      "1 000",
+      "1 250,50",
+      "12,50 €",
+      "€2",
+      ".",
+      "1,",
+    ],
+    "Price precision": ["1,000", "1,500", "1.500", "1.230", "1.001"],
+    "Price too high": ["21474836.48", "9".repeat(400)],
+  })) {
+    for (const input of inputs) {
+      expect(schema.safeParse(input).error?.issues[0].message).toBe(message);
+    }
   }
 });
 
@@ -58,12 +67,12 @@ test("the Rust invoice generator validates and accepts the form with a receipt",
       .png()
       .toBuffer();
     form.set("attachments", new File([new Uint8Array(png)], "kuitti.png"));
-    for (const price of ["0,01", "1.230", "10"]) {
+    for (const price of ["0,01", "1.23", "10"]) {
       form.append("rows.product", "Kahvi");
       form.append("rows.unit_price", price);
     }
 
-    const submit = () => SaveAction(url, "Invalid price", null, form);
+    const submit = () => SaveAction(url, (key) => key, null, form);
     expect((await submit()).errors?.bank_account_number).toBeTruthy();
     form.set("bank_account_number", "FI21 1234 5600 0007 85");
     expect(await submit()).toEqual({ success: true });

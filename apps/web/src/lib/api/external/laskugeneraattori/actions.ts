@@ -22,34 +22,62 @@ const validationResponse = z.object({
   ),
 });
 
-// Rust takes positive i32 cents. Only discard extra decimals if they are zero.
-export function priceInCents(value: FormDataEntryValue | undefined) {
-  if (typeof value !== "string") return undefined;
-  const match = /^(\d*)(?:[.,](\d{0,2})0*)?$/.exec(value.trim());
-  if (!match) return undefined;
-  const cents = Number(match[1] + (match[2] ?? "").padEnd(2, "0"));
-  return cents >= 1 && cents <= 2_147_483_647 ? cents : undefined;
+type PriceMessage =
+  | "Price required"
+  | "Price format"
+  | "Price precision"
+  | "Price positive"
+  | "Price too high";
+
+export function priceSchema(t: (key: PriceMessage) => string) {
+  return (
+    z
+      .string({ error: t("Price required") })
+      .trim()
+      .min(1, t("Price required"))
+      .refine((value) => !value.startsWith("-"), t("Price positive"))
+      .transform((value) => value.replace(",", "."))
+      .pipe(z.string().regex(/^\d*(?:\.\d+)?$/, t("Price format")))
+      .transform((value) => value.split("."))
+      .refine(
+        ([, fraction]) => !fraction || fraction.length <= 2,
+        t("Price precision"),
+      )
+      // Build exact cents as digits. Rust accepts positive i32 values.
+      .transform(([euros, fraction = ""]) =>
+        Number(euros + fraction.padEnd(2, "0")),
+      )
+      .pipe(
+        z
+          .number({ error: t("Price too high") })
+          .positive(t("Price positive"))
+          .max(2_147_483_647, t("Price too high")),
+      )
+  );
 }
 
 export async function SaveAction(
   baseUrl: string,
-  invalidPrice: string,
+  t: (key: PriceMessage) => string,
   currentState: unknown,
   formData: FormData,
 ): Promise<InvoiceGeneratorFormState> {
   const products = formData.getAll("rows.product");
   const prices = formData.getAll("rows.unit_price");
-  const rows = [];
-  for (const [index, product] of products.entries()) {
-    const cents = priceInCents(prices[index]);
-    if (cents === undefined) {
-      return {
-        success: false,
-        errors: { [`rows[${index.toString()}].unit_price`]: invalidPrice },
-      };
+  const parsed = priceSchema(t)
+    .array()
+    .safeParse(products.map((_, index) => prices[index]));
+  if (!parsed.success) {
+    const errors: Record<string, string> = {};
+    for (const issue of parsed.error.issues) {
+      errors[`rows[${String(issue.path[0])}].unit_price`] = issue.message;
     }
-    rows.push({ product: product as string, unit_price: cents });
+    return { success: false, errors };
   }
+  const rows = products.map((product, index) => ({
+    product: product as string,
+    unit_price: parsed.data[index],
+  }));
 
   const attachments = formData.getAll("attachments") as File[];
 

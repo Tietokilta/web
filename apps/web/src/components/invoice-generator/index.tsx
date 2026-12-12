@@ -251,7 +251,11 @@ function ErrorMessageBlock({
     <div>
       {children}
       {formState?.errors?.[elementName] ? (
-        <span aria-live="polite" className="block text-red-600">
+        <span
+          id={`${elementName}-error`}
+          aria-live="polite"
+          className="block text-red-600"
+        >
           {formState.errors[elementName]}
         </span>
       ) : null}
@@ -268,6 +272,8 @@ function InvoiceItem({
 }) {
   const t = useTranslations("invoicegenerator");
 
+  const priceId = `rows[${index.toString()}].unit_price`;
+  const invalid = Boolean(state?.errors?.[priceId]);
   return (
     <fieldset className="flex">
       <span className="mr-1 w-3/5 grow">
@@ -286,19 +292,17 @@ function InvoiceItem({
         </ErrorMessageBlock>
       </span>
       <span className="mr-1 w-2/5 grow">
-        <ErrorMessageBlock
-          elementName={`rows[${index.toString()}].unit_price`}
-          formState={state}
-        >
+        <ErrorMessageBlock elementName={priceId} formState={state}>
           <InputRow
             label={t("Unit price")}
-            type="number"
+            inputMode="decimal"
+            autoComplete="off"
+            spellCheck={false}
             name="rows.unit_price"
-            id={`rows[${index.toString()}].unit_price`}
-            required
-            step={0.01}
-            min={0.01}
-            max={21474836.47}
+            id={priceId}
+            aria-required="true"
+            aria-invalid={invalid}
+            aria-describedby={invalid ? `${priceId}-error` : undefined}
             unit="€"
           />
         </ErrorMessageBlock>
@@ -349,11 +353,7 @@ function AttachmentRow({
 function InvoiceGeneratorContent({ costPools }: { costPools: CostPool[] }) {
   const t = useTranslations("invoicegenerator");
   const [state, formAction, pending] = useActionState(
-    SaveAction.bind(
-      null,
-      env.NEXT_PUBLIC_LASKUGENERAATTORI_URL,
-      t("Invalid price"),
-    ),
+    SaveAction.bind(null, env.NEXT_PUBLIC_LASKUGENERAATTORI_URL, t),
     null,
   );
   const formRef = useRef<HTMLFormElement>(null);
@@ -401,11 +401,13 @@ function InvoiceGeneratorContent({ costPools }: { costPools: CostPool[] }) {
   useEffect(() => {
     const errorFields = state?.errors ? Object.keys(state.errors) : [];
     if (errorFields.length !== 0) {
-      const lastErrorField = errorFields[errorFields.length - 1];
+      const firstErrorField = errorFields[0];
       const inputWithError =
-        (document.getElementsByName(lastErrorField)[0] as HTMLElement | null) ??
-        document.getElementById(lastErrorField);
-      inputWithError?.focus();
+        (document.getElementsByName(
+          firstErrorField,
+        )[0] as HTMLElement | null) ?? document.getElementById(firstErrorField);
+      inputWithError?.scrollIntoView({ block: "center" });
+      inputWithError?.focus({ preventScroll: true });
       if (inputWithError && document.activeElement === inputWithError) return;
     }
     formRef.current

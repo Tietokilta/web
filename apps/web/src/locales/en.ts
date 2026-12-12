@@ -132,8 +132,11 @@ const en = {
     "Receipt/Product": "Receipt/Product",
     "Too large":
       "The invoice is too large. Reduce the attachment size and try again.",
-    "Invalid price":
-      "Enter a price between €0.01 and €21,474,836.47 to the nearest cent.",
+    "Price required": "Enter a price.",
+    "Price format": "Enter a number such as 12.34.",
+    "Price precision": "Use at most two decimal places.",
+    "Price positive": "The price must be greater than zero.",
+    "Price too high": "The maximum unit price is €21 474 836.47.",
     "Submission failed":
       "We couldn't confirm submission. Your entries are still here. Check whether the invoice arrived before trying again.",
     "Sent invoice": "Sent invoice",
