@@ -33,6 +33,7 @@ test("the signup form shows the queue position after saving", async ({
 for (const [initial, edited] of [
   [[], snacks],
   [["Apple"], ["Pear"]],
+  [snacks, ["Pear"]],
   [snacks, []],
 ]) {
   test(`signup snacks: ${initial.join("+") || "none"} → ${edited.join("+") || "none"}`, async ({
