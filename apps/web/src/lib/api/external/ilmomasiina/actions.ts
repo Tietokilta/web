@@ -70,7 +70,7 @@ export function useSaveSignUpAction() {
     const formEntries = [...formData.entries()].reduce<
       Record<string, string | string[]>
     >((acc, [key, value]) => {
-      if (value instanceof File || value.startsWith("$ACTION")) {
+      if (value instanceof File || key.startsWith("$ACTION_")) {
         return acc;
       }
       // Empty strings are valid answers — a checkbox question may declare an

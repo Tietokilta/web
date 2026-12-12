@@ -38,6 +38,14 @@ async function checkSignup(
       quotas: [{ title: "Attendees", size: 1, price: 0 }],
       questions: [
         {
+          question: "Note",
+          type: "text",
+          required: false,
+          public: false,
+          options: null,
+          prices: null,
+        },
+        {
           question: "Nickname",
           type: "text",
           required: true,
@@ -82,6 +90,8 @@ async function checkSignup(
   await page.locator("#lastName").fill("User");
   await page.locator("#email").fill("signup@example.com");
   const nickname = page.getByLabel("Nickname");
+  const note = page.getByLabel("Note");
+  await note.fill("$ACTION_ID_test");
   for (const [button, answer, selection] of [
     ["Submit", "Käpy", initial],
     ["Update", "Kettu 🦊", edited],
@@ -94,6 +104,7 @@ async function checkSignup(
     await expect(page.getByText("Sign up saved!")).toBeVisible();
     await page.reload();
     await expect(nickname).toHaveValue(answer);
+    await expect(note).toHaveValue("$ACTION_ID_test");
     for (const snack of snacks) {
       await expect(page.getByLabel(snack)).toBeChecked({
         checked: selection.includes(snack),
