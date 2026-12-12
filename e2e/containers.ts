@@ -1,7 +1,8 @@
 import path from "node:path";
 import { GenericContainer, Wait } from "testcontainers";
 
-// Renovate keeps these current, and moves mongo together with docker-compose.yml
+// Renovate keeps these current, and moves them together with docker-compose.yml
+// and docker-compose.azure.yml
 // renovate: datasource=docker
 const MONGO_IMAGE =
   "mongo:7@sha256:41e8195b2791692695e1dc9bd21cd51d0a3af05fff8ace9304a5c1acf94f1ae1";
