@@ -241,3 +241,40 @@ async function checkSignup(
   expect(await signupCount()).toBe(0);
   expect(await page.pageErrors()).toEqual([]);
 }
+
+test("concurrent reservations for one place admit one person and queue the other", async ({
+  request,
+}) => {
+  const api = process.env.E2E_ILMO_URL!;
+  const slug = await createEvent(request);
+  const eventResponse = await request.get(api + "/api/events/" + slug);
+  expect(eventResponse.ok()).toBe(true);
+  const quotaId = (await eventResponse.json()).quotas[0].id;
+
+  async function reserve() {
+    const response = await request.post(api + "/api/signups", {
+      data: { quotaId },
+    });
+    expect(response.ok()).toBe(true);
+    return response.json();
+  }
+
+  // Read both positions only after both reservations have completed.
+  const reservations = await Promise.all([reserve(), reserve()]);
+  const positions = await Promise.all(
+    reservations.map(async ({ id, editToken }) => {
+      const response = await request.get(api + "/api/signups/" + id, {
+        headers: { "x-edit-token": editToken },
+      });
+      expect(response.ok()).toBe(true);
+      const { signup } = await response.json();
+      return { status: signup.status, position: signup.position };
+    }),
+  );
+  expect(positions).toEqual(
+    expect.arrayContaining([
+      { status: "in-quota", position: 1 },
+      { status: "in-queue", position: 1 },
+    ]),
+  );
+});
