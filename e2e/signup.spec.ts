@@ -7,17 +7,6 @@ import { event } from "./ilmomasiina";
 const snacks = ["Apple", "Pear"];
 const selections = [[], ["Apple"], ["Pear"], snacks];
 
-for (const initial of selections) {
-  for (const edited of selections) {
-    test(`signup snacks: ${initial.join("+") || "none"} → ${edited.join("+") || "none"}`, async ({
-      page,
-      request,
-    }) => {
-      await checkSignup(page, request, initial, edited);
-    });
-  }
-}
-
 const textAnswer = fc.string({
   unit: fc.constantFrom("ä", "あ", "🦊", "&", "'", "+", "a"),
   minLength: 1,
@@ -42,6 +31,7 @@ const form = fc
   }));
 type SignupSample = typeof form extends fc.Arbitrary<infer T> ? T : never;
 
+// Start the longer property test first so other workers can cover the matrix alongside it.
 test("generated answers survive signup and editing", async ({
   context,
   request,
@@ -59,6 +49,17 @@ test("generated answers survive signup and editing", async ({
     { seed: 1066, numRuns: 8 },
   );
 });
+
+for (const initial of selections) {
+  for (const edited of selections) {
+    test(`signup snacks: ${initial.join("+") || "none"} → ${edited.join("+") || "none"}`, async ({
+      page,
+      request,
+    }) => {
+      await checkSignup(page, request, initial, edited);
+    });
+  }
+}
 
 async function checkSignup(
   page: Page,
