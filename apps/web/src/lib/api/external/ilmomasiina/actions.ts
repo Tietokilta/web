@@ -1,13 +1,11 @@
 "use client";
 
-import {
-  QuestionType,
-  type SignupCreateResponse,
-} from "@tietokilta/ilmomasiina-models";
+import { type SignupCreateResponse } from "@tietokilta/ilmomasiina-models";
 import { useRouter } from "next/navigation";
 import * as z from "zod";
 import { useLocale, useTranslations } from "@locales/client";
 import { baseUrl, deleteSignUp, getSignup, patchSignUp, startPayment } from ".";
+import { parseSignupForm, signupUpdate } from "./signup-form";
 
 export function useSignUp() {
   const router = useRouter();
@@ -44,17 +42,6 @@ export function useSignUp() {
   };
 }
 
-const saveSignUpSchema = z
-  .object({
-    signupId: z.string(),
-    signupEditToken: z.string(),
-    firstName: z.string().optional(),
-    lastName: z.string().optional(),
-    namePublic: z.literal("on").optional(),
-    email: z.email().optional(),
-  })
-  .and(z.record(z.string(), z.string().or(z.string().array())));
-
 export function useSaveSignUpAction() {
   const router = useRouter();
   const locale = useLocale();
@@ -67,24 +54,7 @@ export function useSaveSignUpAction() {
     success?: true;
     errors?: Partial<Record<string, string[]>>;
   } | null> {
-    const formEntries = [...formData.entries()].reduce<
-      Record<string, string | string[]>
-    >((acc, [key, value]) => {
-      if (value instanceof File || key.startsWith("$ACTION_")) {
-        return acc;
-      }
-      // Empty strings are valid answers — a checkbox question may declare an
-      // option with an empty label, and ticking it submits `""` as the value.
-
-      if (key in acc) {
-        acc[key] = [value].concat(acc[key]);
-      } else {
-        acc[key] = value;
-      }
-
-      return acc;
-    }, {});
-    const data = saveSignUpSchema.safeParse(formEntries);
+    const data = parseSignupForm(formData);
 
     if (!data.success) {
       return {
@@ -93,36 +63,17 @@ export function useSaveSignUpAction() {
       };
     }
 
-    const {
+    const { signupId, signupEditToken } = data.data;
+    const signupResult = await getSignup(signupId, signupEditToken, locale);
+    const updatedSignupResult = await patchSignUp(
       signupId,
       signupEditToken,
-      firstName,
-      lastName,
-      email,
-      namePublic,
-      ...otherAnswers
-    } = data.data;
-
-    const signupResult = await getSignup(signupId, signupEditToken, locale);
-    const multipleChoiceQuestions = signupResult.data?.event.questions
-      .filter((question) => question.type === QuestionType.CHECKBOX)
-      .map((question) => question.id);
-
-    const updatedSignupResult = await patchSignUp(signupId, signupEditToken, {
-      answers: Object.entries(otherAnswers).map(([questionId, answer]) => ({
-        questionId,
-        answer:
-          multipleChoiceQuestions?.includes(questionId) &&
-          !Array.isArray(answer)
-            ? [answer]
-            : answer,
-      })),
-      language: locale,
-      firstName,
-      lastName,
-      email,
-      namePublic: namePublic === "on",
-    });
+      signupUpdate(
+        data.data.fields,
+        locale,
+        signupResult.data?.event.questions,
+      ),
+    );
 
     if (!updatedSignupResult.ok) {
       if (updatedSignupResult.error === "ilmomasiina-validation-failed") {
