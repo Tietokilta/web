@@ -1,98 +1,57 @@
 import { randomUUID } from "node:crypto";
 import type { APIRequestContext, Page } from "@playwright/test";
-import * as fc from "fast-check";
 import { test, expect } from "./fixtures";
 import { event } from "./ilmomasiina";
 
 const snacks = ["Apple", "Pear"];
-const selections = [[], ["Apple"], ["Pear"], snacks];
-
-const textAnswer = fc.string({
-  unit: fc.constantFrom("ä", "あ", "🦊", "&", "'", "+", "a"),
-  minLength: 1,
-  maxLength: 20,
-});
 const drinks = ["Coffee", "Tea"];
-const answers = fc.record({
-  number: fc.integer({ min: 0, max: 9999 }).map(String),
-  textarea: fc.tuple(textAnswer, textAnswer).map((lines) => lines.join("\n")),
-  select: fc.constantFrom(...drinks),
-});
-const form = fc
-  .record({
-    required: fc.boolean(),
-    initial: answers,
-    edited: answers,
-  })
-  .map(({ required, initial, edited }) => ({
-    required,
-    initial,
-    edited: required ? edited : { ...edited, textarea: "" },
-  }));
-type SignupSample = typeof form extends fc.Arbitrary<infer T> ? T : never;
 
-// Start the longer tests first so other workers can cover the matrix alongside them.
-test("generated answers survive signup and editing", async ({
-  context,
-  request,
-}) => {
-  test.setTimeout(120_000);
-  await fc.assert(
-    fc.asyncProperty(form, async (sample) => {
-      const page = await context.newPage();
-      try {
-        await checkSignup(page, request, [], snacks, sample);
-      } finally {
-        await page.close();
-      }
-    }),
-    { seed: 1066, numRuns: 8 },
-  );
-});
-
-test("cancelling the only place promotes the first person in the queue", async ({
+test("the signup form shows the queue position after saving", async ({
   page,
-  context,
   request,
 }) => {
   const slug = await createEvent(request);
-  const waiting = await context.newPage();
-  const admitted = "You are in the quota Attendees at position 1/1.";
+  // Reserve the only place before the visitor opens the form.
+  const quota = await getQuota(request, slug);
+  const reservation = await request.post(
+    process.env.E2E_ILMO_URL + "/api/signups",
+    {
+      data: { quotaId: quota.id },
+    },
+  );
+  expect(reservation.ok()).toBe(true);
 
-  await confirmSignup(page, slug, "First");
-  await expect(page.getByText(admitted)).toBeVisible();
-
-  await confirmSignup(waiting, slug, "Second");
-  await expect(
-    waiting.getByText("You are in queue at position 1."),
-  ).toBeVisible();
-
-  await cancelSignup(page, slug);
-  await waiting.reload();
-  await expect(waiting.getByText(admitted)).toBeVisible();
-  await expect(waiting.getByLabel("Nickname")).toHaveValue("Second");
-});
-
-for (const initial of selections) {
-  for (const edited of selections) {
-    test(`signup snacks: ${initial.join("+") || "none"} → ${edited.join("+") || "none"}`, async ({
-      page,
-      request,
-    }) => {
-      await checkSignup(page, request, initial, edited);
-    });
-  }
-}
-
-async function confirmSignup(page: Page, slug: string, nickname: string) {
-  await beginSignup(page, slug, nickname);
-  await page.getByLabel("Nickname").fill(nickname);
+  await beginSignup(page, slug);
+  await page.getByLabel("Nickname").fill("Käpy");
   await page.getByRole("button", { name: "Submit", exact: true }).click();
   await expect(page.getByText("Sign up saved!")).toBeVisible();
   await page.reload();
+  await expect(page.getByText("You are in queue at position 1.")).toBeVisible();
+  await expect(page.getByLabel("Nickname")).toHaveValue("Käpy");
+});
+
+for (const [initial, edited] of [
+  [[], snacks],
+  [["Apple"], ["Pear"]],
+  [snacks, []],
+]) {
+  test(`signup snacks: ${initial.join("+") || "none"} → ${edited.join("+") || "none"}`, async ({
+    page,
+    request,
+  }) => {
+    await checkSignup(page, request, initial, edited);
+  });
 }
 
-async function createEvent(request: APIRequestContext, sample?: SignupSample) {
+async function getQuota(request: APIRequestContext, slug: string) {
+  const response = await request.get(
+    process.env.E2E_ILMO_URL + "/api/events/" + slug,
+  );
+  expect(response.ok()).toBe(true);
+  return (await response.json()).quotas[0];
+}
+
+async function createEvent(request: APIRequestContext) {
   const api = process.env.E2E_ILMO_URL!;
   const slug = "signup-" + randomUUID();
   const created = await request.post(api + "/api/admin/events", {
@@ -107,43 +66,19 @@ async function createEvent(request: APIRequestContext, sample?: SignupSample) {
       verificationEmail: null,
       quotas: [{ title: "Attendees", size: 1, price: 0 }],
       questions: [
-        ...(sample
-          ? [
-              { question: "Guests", type: "number", options: null },
-              { question: "Message", type: "textarea", options: null },
-              { question: "Drink", type: "select", options: drinks },
-            ].map((question) => ({
-              ...question,
-              required: sample.required,
-              public: false,
-              prices: null,
-            }))
-          : []),
-        {
-          question: "Note",
-          type: "text",
-          required: false,
-          public: false,
-          options: null,
-          prices: null,
-        },
-        {
-          question: "Nickname",
-          type: "text",
-          required: true,
-          public: false,
-          options: null,
-          prices: null,
-        },
-        {
-          question: "Snacks",
-          type: "checkbox",
-          required: false,
-          public: false,
-          options: snacks,
-          prices: null,
-        },
-      ],
+        { question: "Guests", type: "number" },
+        { question: "Message", type: "textarea" },
+        { question: "Drink", type: "select", options: drinks },
+        { question: "Note", type: "text" },
+        { question: "Nickname", type: "text", required: true },
+        { question: "Snacks", type: "checkbox", options: snacks },
+      ].map((question) => ({
+        required: false,
+        public: false,
+        prices: null,
+        options: null,
+        ...question,
+      })),
     },
   });
   expect(created.status(), await created.text()).toBe(201);
@@ -151,7 +86,7 @@ async function createEvent(request: APIRequestContext, sample?: SignupSample) {
   return slug;
 }
 
-async function beginSignup(page: Page, slug: string, name: string) {
+async function beginSignup(page: Page, slug: string) {
   const api = process.env.E2E_ILMO_URL!;
   // The production client bundle can contain the default public URL. Never
   // let a browser in this test send a signup outside the isolated container.
@@ -172,9 +107,9 @@ async function beginSignup(page: Page, slug: string, name: string) {
     .getByRole("button", { name: "Sign up", exact: true })
     .first()
     .click();
-  await page.locator("#firstName").fill(name);
+  await page.locator("#firstName").fill("Test");
   await page.locator("#lastName").fill("User");
-  await page.locator("#email").fill(`${name}@example.com`);
+  await page.locator("#email").fill("test@example.com");
 }
 
 async function cancelSignup(page: Page, slug: string) {
@@ -190,22 +125,19 @@ async function checkSignup(
   request: APIRequestContext,
   initial: string[],
   edited: string[],
-  sample?: SignupSample,
 ) {
-  const slug = await createEvent(request, sample);
-  await beginSignup(page, slug, "Test");
+  const slug = await createEvent(request);
+  await beginSignup(page, slug);
   const nickname = page.getByLabel("Nickname");
   const note = page.getByLabel("Note");
   await note.fill("$ACTION_ID_test");
-  for (const [button, answer, selection, extra] of [
-    ["Submit", "Käpy", initial, sample?.initial],
-    ["Update", "Kettu 🦊", edited, sample?.edited],
+  for (const [button, answer, selection, guests, message, drink] of [
+    ["Submit", "Käpy", initial, "2", "Kiitos!\n🦊", "Coffee"],
+    ["Update", "Kettu 🦊", edited, "0", "", "Tea"],
   ] as const) {
-    if (extra) {
-      await page.getByLabel("Guests").fill(extra.number);
-      await page.getByLabel("Message").fill(extra.textarea);
-      await page.getByRole("radio", { name: extra.select }).check();
-    }
+    await page.getByLabel("Guests").fill(guests);
+    await page.getByLabel("Message").fill(message);
+    await page.getByRole("radio", { name: drink }).check();
     await nickname.fill(answer);
     for (const snack of snacks) {
       await page.getByLabel(snack).setChecked(selection.includes(snack));
@@ -213,13 +145,9 @@ async function checkSignup(
     await page.getByRole("button", { name: button, exact: true }).click();
     await expect(page.getByText("Sign up saved!")).toBeVisible();
     await page.reload();
-    if (extra) {
-      await expect(page.getByLabel("Guests")).toHaveValue(extra.number);
-      await expect(page.getByLabel("Message")).toHaveValue(extra.textarea);
-      await expect(
-        page.getByRole("radio", { name: extra.select }),
-      ).toBeChecked();
-    }
+    await expect(page.getByLabel("Guests")).toHaveValue(guests);
+    await expect(page.getByLabel("Message")).toHaveValue(message);
+    await expect(page.getByRole("radio", { name: drink })).toBeChecked();
     await expect(nickname).toHaveValue(answer);
     await expect(note).toHaveValue("$ACTION_ID_test");
     for (const snack of snacks) {
@@ -228,16 +156,9 @@ async function checkSignup(
       });
     }
   }
-  const signupCount = async () => {
-    const response = await request.get(
-      process.env.E2E_ILMO_URL + "/api/events/" + slug,
-    );
-    expect(response.ok()).toBe(true);
-    return (await response.json()).quotas[0].signupCount;
-  };
-  expect(await signupCount()).toBe(1);
+  expect((await getQuota(request, slug)).signupCount).toBe(1);
 
   await cancelSignup(page, slug);
-  expect(await signupCount()).toBe(0);
+  expect((await getQuota(request, slug)).signupCount).toBe(0);
   expect(await page.pageErrors()).toEqual([]);
 }

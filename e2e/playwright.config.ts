@@ -28,6 +28,7 @@ export default defineConfig({
         "files.spec.ts",
         "headers.spec.ts",
         "invoice.spec.ts",
+        "signup-form.spec.ts",
         "payload.spec.ts",
       ],
     },
