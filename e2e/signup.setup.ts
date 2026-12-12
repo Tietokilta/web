@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { appendFileSync } from "node:fs";
 import { GenericContainer, Network, Wait } from "testcontainers";
 import { setupWeb } from "./setup";
 
@@ -23,6 +24,8 @@ async function deployedRelease() {
     throw new Error("Cannot identify the deployed Ilmomasiina release");
 
   const tag = version.slice(1);
+  if (process.env.GITHUB_OUTPUT)
+    appendFileSync(process.env.GITHUB_OUTPUT, `version=${tag}\n`);
   const digest = execFileSync(
     "docker",
     [
