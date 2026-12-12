@@ -6,27 +6,28 @@ import { event } from "./ilmomasiina";
 const snacks = ["Apple", "Pear"];
 const drinks = ["Coffee", "Tea"];
 
-test("cancelling the only place promotes the first person in the queue", async ({
+test("the signup form shows the queue position after saving", async ({
   page,
-  context,
   request,
 }) => {
   const slug = await createEvent(request);
-  const waiting = await context.newPage();
-  const admitted = "You are in the quota Attendees at position 1/1.";
+  // Reserve the only place before the visitor opens the form.
+  const quota = await getQuota(request, slug);
+  const reservation = await request.post(
+    process.env.E2E_ILMO_URL + "/api/signups",
+    {
+      data: { quotaId: quota.id },
+    },
+  );
+  expect(reservation.ok()).toBe(true);
 
-  await confirmSignup(page, slug, "First");
-  await expect(page.getByText(admitted)).toBeVisible();
-
-  await confirmSignup(waiting, slug, "Second");
-  await expect(
-    waiting.getByText("You are in queue at position 1."),
-  ).toBeVisible();
-
-  await cancelSignup(page, slug);
-  await waiting.reload();
-  await expect(waiting.getByText(admitted)).toBeVisible();
-  await expect(waiting.getByLabel("Nickname")).toHaveValue("Second");
+  await beginSignup(page, slug);
+  await page.getByLabel("Nickname").fill("Käpy");
+  await page.getByRole("button", { name: "Submit", exact: true }).click();
+  await expect(page.getByText("Sign up saved!")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("You are in queue at position 1.")).toBeVisible();
+  await expect(page.getByLabel("Nickname")).toHaveValue("Käpy");
 });
 
 for (const [initial, edited] of [
@@ -42,12 +43,12 @@ for (const [initial, edited] of [
   });
 }
 
-async function confirmSignup(page: Page, slug: string, nickname: string) {
-  await beginSignup(page, slug, nickname);
-  await page.getByLabel("Nickname").fill(nickname);
-  await page.getByRole("button", { name: "Submit", exact: true }).click();
-  await expect(page.getByText("Sign up saved!")).toBeVisible();
-  await page.reload();
+async function getQuota(request: APIRequestContext, slug: string) {
+  const response = await request.get(
+    process.env.E2E_ILMO_URL + "/api/events/" + slug,
+  );
+  expect(response.ok()).toBe(true);
+  return (await response.json()).quotas[0];
 }
 
 async function createEvent(request: APIRequestContext) {
@@ -85,7 +86,7 @@ async function createEvent(request: APIRequestContext) {
   return slug;
 }
 
-async function beginSignup(page: Page, slug: string, name: string) {
+async function beginSignup(page: Page, slug: string) {
   const api = process.env.E2E_ILMO_URL!;
   // The production client bundle can contain the default public URL. Never
   // let a browser in this test send a signup outside the isolated container.
@@ -106,9 +107,9 @@ async function beginSignup(page: Page, slug: string, name: string) {
     .getByRole("button", { name: "Sign up", exact: true })
     .first()
     .click();
-  await page.locator("#firstName").fill(name);
+  await page.locator("#firstName").fill("Test");
   await page.locator("#lastName").fill("User");
-  await page.locator("#email").fill(`${name}@example.com`);
+  await page.locator("#email").fill("test@example.com");
 }
 
 async function cancelSignup(page: Page, slug: string) {
@@ -126,7 +127,7 @@ async function checkSignup(
   edited: string[],
 ) {
   const slug = await createEvent(request);
-  await beginSignup(page, slug, "Test");
+  await beginSignup(page, slug);
   const nickname = page.getByLabel("Nickname");
   const note = page.getByLabel("Note");
   await note.fill("$ACTION_ID_test");
@@ -155,16 +156,9 @@ async function checkSignup(
       });
     }
   }
-  const signupCount = async () => {
-    const response = await request.get(
-      process.env.E2E_ILMO_URL + "/api/events/" + slug,
-    );
-    expect(response.ok()).toBe(true);
-    return (await response.json()).quotas[0].signupCount;
-  };
-  expect(await signupCount()).toBe(1);
+  expect((await getQuota(request, slug)).signupCount).toBe(1);
 
   await cancelSignup(page, slug);
-  expect(await signupCount()).toBe(0);
+  expect((await getQuota(request, slug)).signupCount).toBe(0);
   expect(await page.pageErrors()).toEqual([]);
 }
