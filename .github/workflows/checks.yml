@@ -21,7 +21,8 @@ concurrency:
 permissions:
   contents: read
 # Caches are saved only on main: pull request entries are not shared and would
-# only evict main's.
+# only evict main's. Each job restores them in background steps while pnpm and
+# Node install, so setup takes as long as its slowest download.
 env:
   # Change this to upload the built image to your own organization.
   docker_tag_prefix: ghcr.io/tietokilta
@@ -33,35 +34,25 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - id: pnpm
+        background: true
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - id: node
+        background: true
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: package.json
-
-      - name: Get pnpm store path
-        id: pnpm-store
-        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
-      - name: Restore pnpm store
-        id: pnpm-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ steps.pnpm-store.outputs.path }}
-          key: pnpm-store-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - wait: [pnpm, node]
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Save pnpm store
-        if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && steps.pnpm-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ steps.pnpm-store.outputs.path }}
-          key: ${{ steps.pnpm-cache.outputs.cache-primary-key }}
-
       - name: Build UI & generate Payload types
         run: pnpm codegen
+
+      # The app builds use the committed import map without regenerating it
+      - name: Check the Payload import map is up to date
+        run: git diff --exit-code -- "apps/web/src/app/(payload)/admin/importMap.js"
 
       - name: Format
         run: pnpm exec oxfmt --check .
@@ -72,8 +63,10 @@ jobs:
       - name: Lint & typecheck
         run: pnpm turbo run lint typecheck --cache-dir=.turbo
 
-  e2e:
-    name: E2E (${{ matrix.browser }})
+  # Each browser runs in shards, and each shard is a required check.
+  # Playwright shards by test count, so the many fast HTTP checks get their own job.
+  e2e-chromium:
+    name: E2E (chromium ${{ matrix.part }})
     runs-on: ubuntu-latest
     env:
       # Ephemeral runner VM; e2e/setup.ts stops its containers in cleanup
@@ -81,25 +74,30 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        browser: [chromium, firefox]
-    steps:
+        include:
+          - browser: chromium
+            part: 1/2
+            args: --project=chromium --shard=1/2 --workers=4
+          - browser: chromium
+            part: 2/2
+            args: --project=chromium --shard=2/2 --workers=4
+          # The browserless HTTP checks only need to run once
+          - browser: chromium
+            part: http
+            args: --project=http --workers=4
+    steps: &e2e-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Pre-pull E2E container images
-        run: |
-          images=$(grep -oE '"[^"]+@sha256:[a-f0-9]+"' e2e/setup.ts | tr -d '"')
-          (
-            trap 'touch /tmp/e2e-pull.done' EXIT
-            for image in $images; do
-              docker pull --quiet "$image" &
-            done
-            wait || true
-          ) >/tmp/e2e-pull.log 2>&1 </dev/null &
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - id: pnpm
+        background: true
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - id: node
+        background: true
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: package.json
       - name: Restore Next.js build cache
         id: next-cache
+        background: true
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: apps/web/.next/cache/turbopack
@@ -107,53 +105,57 @@ jobs:
           restore-keys: |
             next-cache-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}-
             next-cache-${{ runner.os }}-${{ runner.arch }}-
-      - name: Get pnpm store path
-        id: pnpm-store
-        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
-      # The build job saves this key on the default branch, so only restore it
-      - name: Restore pnpm store
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ steps.pnpm-store.outputs.path }}
-          key: pnpm-store-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-      - name: Get installed Playwright version
+      - name: Get locked Playwright version
         id: playwright-version
-        run: |
-          VERSION=$(pnpm --filter e2e exec playwright --version)
-          echo "version=${VERSION#Version }" >> "$GITHUB_OUTPUT"
+        run: echo "version=$(grep -m1 -oP "^  '@playwright/test@\K[^']+" pnpm-lock.yaml)" >> "$GITHUB_OUTPUT"
       - name: Restore Playwright browsers
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: playwright-cache
+        background: true
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ matrix.browser }}-headless-${{ steps.playwright-version.outputs.version }}
+      - name: Pull E2E container images
+        id: images
+        background: true
+        run: |
+          for image in $(grep -oE '"[^"]+@sha256:[a-f0-9]+"' e2e/containers.ts | tr -d '"'); do
+            docker pull --quiet "$image" &
+          done
+          wait || true
+      - wait: [pnpm, node]
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      # Started during the build; e2e/setup.ts reuses them. An image still being
+      # pulled is not downloaded twice: Docker joins the pull in progress.
+      - name: Start E2E containers
+        id: containers
+        background: true
+        working-directory: e2e
+        run: node containers.ts
+      - wait: playwright-cache
       - name: Install Playwright browsers
         if: steps.playwright-cache.outputs.cache-hit != 'true'
         # The runner image already has the system libraries Chromium and Firefox need, and
         # headless tests only use Chromium's headless shell
         run: pnpm --filter e2e exec playwright install ${{ matrix.browser == 'chromium' && '--only-shell' || '' }} ${{ matrix.browser }}
       - name: Save Playwright browsers
-        if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && steps.playwright-cache.outputs.cache-hit != 'true'
+        if: startsWith(matrix.part, '1/') && github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && steps.playwright-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: ${{ steps.playwright-cache.outputs.cache-primary-key }}
+      - wait: next-cache
+      # Imports of the generated Payload types are type-only, and next build does not type check
       - name: Build production app
-        run: pnpm build
-      - name: Wait for E2E container images
         run: |
-          for _ in $(seq 1 120); do
-            [ -f /tmp/e2e-pull.done ] && break
-            sleep 0.5
-          done
-          cat /tmp/e2e-pull.log
+          pnpm --filter @tietokilta/ui build
+          pnpm --filter web build
+      - wait: containers
       - name: Run browser tests against production Node server
-        # The browserless HTTP checks only need to run once; 3 workers fit Firefox on 4 vCPUs without thrashing
-        run: pnpm --filter e2e test --project=${{ matrix.browser }} ${{ matrix.browser == 'chromium' && '--project=http --workers=4' || '--workers=3' }}
+        run: pnpm --filter e2e test ${{ matrix.args }}
       - name: Save Next.js build cache
-        if: matrix.browser == 'chromium' && github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && steps.next-cache.outputs.cache-hit != 'true'
+        if: matrix.browser == 'chromium' && matrix.part == '1/2' && github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && steps.next-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: apps/web/.next/cache/turbopack
@@ -162,11 +164,35 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-${{ matrix.browser }}-test-results
+          name: e2e-${{ matrix.browser }}-${{ strategy.job-index }}-test-results
           path: |
             e2e/playwright-report/
             e2e/test-results/
           retention-days: 7
+
+  e2e-firefox:
+    name: E2E (firefox ${{ matrix.part }})
+    runs-on: ubuntu-latest
+    env:
+      TESTCONTAINERS_RYUK_DISABLED: "true"
+    strategy:
+      fail-fast: false
+      matrix:
+        # 3 workers fit Firefox on 4 vCPUs without thrashing
+        include:
+          - browser: firefox
+            part: 1/4
+            args: --project=firefox --shard=1/4 --workers=3
+          - browser: firefox
+            part: 2/4
+            args: --project=firefox --shard=2/4 --workers=3
+          - browser: firefox
+            part: 3/4
+            args: --project=firefox --shard=3/4 --workers=3
+          - browser: firefox
+            part: 4/4
+            args: --project=firefox --shard=4/4 --workers=3
+    steps: *e2e-steps
 
   docker-build-and-push:
     name: Build Docker image & smoke test
@@ -183,11 +209,17 @@ jobs:
     steps:
       - name: Check out the repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - id: pnpm
+        background: true
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - id: node
+        background: true
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: package.json
       - name: Restore Next.js build cache
+        id: next-cache
+        background: true
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: apps/web/.next/cache/turbopack
@@ -195,24 +227,23 @@ jobs:
           restore-keys: |
             next-cache-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}-
             next-cache-${{ runner.os }}-${{ runner.arch }}-
-      - name: Get pnpm store path
-        id: pnpm-store
-        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
-      # The build job saves this key on the default branch, so only restore it
-      - name: Restore pnpm store
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Login to GHCR
+        if: env.PUBLISH_IMAGE == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
-          path: ${{ steps.pnpm-store.outputs.path }}
-          key: pnpm-store-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
+          registry: ghcr.io
+          username: ${{ github.repository_owner }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - wait: [pnpm, node]
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --filter web...
+      - wait: next-cache
       - name: Build standalone app
         env:
           NEXT_OUTPUT: standalone
           GIT_COMMIT_SHA: ${{ github.sha }}
         run: |
           pnpm --filter @tietokilta/ui build
-          pnpm --filter web codegen
           pnpm --filter web build
       - name: Stage Docker build context
         run: |
@@ -221,13 +252,6 @@ jobs:
           mv apps/web/.next/standalone /tmp/docker-standalone/standalone
           mv apps/web/.next/static /tmp/docker-standalone/static
           cp -a apps/web/public /tmp/docker-standalone/public
-      - name: Login to GHCR
-        if: env.PUBLISH_IMAGE == 'true'
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.repository_owner }}
-          password: ${{ secrets.GITHUB_TOKEN }}
       - name: Generate Docker metadata
         if: env.PUBLISH_IMAGE == 'true'
         id: meta

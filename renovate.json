@@ -21,9 +21,9 @@
   },
   "customManagers": [
     {
-      "description": "Container images that e2e/setup.ts starts with Testcontainers",
+      "description": "Container images that e2e/containers.ts starts with Testcontainers",
       "customType": "regex",
-      "managerFilePatterns": ["/^e2e/setup\\.ts$/"],
+      "managerFilePatterns": ["/^e2e/containers\\.ts$/"],
       "matchStrings": [
         "// renovate: datasource=(?<datasource>\\S+)\\n\\s*const \\w+ =\\s*\"(?<depName>[^:\"]+):(?<currentValue>[^@\"]+)(?:@(?<currentDigest>sha256:[a-f0-9]+))?\""
       ]
