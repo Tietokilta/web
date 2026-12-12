@@ -1,10 +1,54 @@
 import { randomUUID } from "node:crypto";
 import type { APIRequestContext, Page } from "@playwright/test";
+import * as fc from "fast-check";
 import { test, expect } from "./fixtures";
 import { event } from "./ilmomasiina";
 
 const snacks = ["Apple", "Pear"];
 const selections = [[], ["Apple"], ["Pear"], snacks];
+
+const textAnswer = fc.string({
+  unit: fc.constantFrom("ä", "あ", "🦊", "&", "'", "+", "a"),
+  minLength: 1,
+  maxLength: 20,
+});
+const drinks = ["Coffee", "Tea"];
+const answers = fc.record({
+  number: fc.integer({ min: 0, max: 9999 }).map(String),
+  textarea: fc.tuple(textAnswer, textAnswer).map((lines) => lines.join("\n")),
+  select: fc.constantFrom(...drinks),
+});
+const form = fc
+  .record({
+    required: fc.boolean(),
+    initial: answers,
+    edited: answers,
+  })
+  .map(({ required, initial, edited }) => ({
+    required,
+    initial,
+    edited: required ? edited : { ...edited, textarea: "" },
+  }));
+type SignupSample = typeof form extends fc.Arbitrary<infer T> ? T : never;
+
+// Start the longer property test first so other workers can cover the matrix alongside it.
+test("generated answers survive signup and editing", async ({
+  context,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  await fc.assert(
+    fc.asyncProperty(form, async (sample) => {
+      const page = await context.newPage();
+      try {
+        await checkSignup(page, request, [], snacks, sample);
+      } finally {
+        await page.close();
+      }
+    }),
+    { seed: 1066, numRuns: 8 },
+  );
+});
 
 for (const initial of selections) {
   for (const edited of selections) {
@@ -22,6 +66,7 @@ async function checkSignup(
   request: APIRequestContext,
   initial: string[],
   edited: string[],
+  sample?: SignupSample,
 ) {
   const api = process.env.E2E_ILMO_URL!;
   const slug = "signup-" + randomUUID();
@@ -37,6 +82,18 @@ async function checkSignup(
       verificationEmail: null,
       quotas: [{ title: "Attendees", size: 1, price: 0 }],
       questions: [
+        ...(sample
+          ? [
+              { question: "Guests", type: "number", options: null },
+              { question: "Message", type: "textarea", options: null },
+              { question: "Drink", type: "select", options: drinks },
+            ].map((question) => ({
+              ...question,
+              required: sample.required,
+              public: false,
+              prices: null,
+            }))
+          : []),
         {
           question: "Note",
           type: "text",
@@ -92,10 +149,15 @@ async function checkSignup(
   const nickname = page.getByLabel("Nickname");
   const note = page.getByLabel("Note");
   await note.fill("$ACTION_ID_test");
-  for (const [button, answer, selection] of [
-    ["Submit", "Käpy", initial],
-    ["Update", "Kettu 🦊", edited],
+  for (const [button, answer, selection, extra] of [
+    ["Submit", "Käpy", initial, sample?.initial],
+    ["Update", "Kettu 🦊", edited, sample?.edited],
   ] as const) {
+    if (extra) {
+      await page.getByLabel("Guests").fill(extra.number);
+      await page.getByLabel("Message").fill(extra.textarea);
+      await page.getByRole("radio", { name: extra.select }).check();
+    }
     await nickname.fill(answer);
     for (const snack of snacks) {
       await page.getByLabel(snack).setChecked(selection.includes(snack));
@@ -103,6 +165,13 @@ async function checkSignup(
     await page.getByRole("button", { name: button, exact: true }).click();
     await expect(page.getByText("Sign up saved!")).toBeVisible();
     await page.reload();
+    if (extra) {
+      await expect(page.getByLabel("Guests")).toHaveValue(extra.number);
+      await expect(page.getByLabel("Message")).toHaveValue(extra.textarea);
+      await expect(
+        page.getByRole("radio", { name: extra.select }),
+      ).toBeChecked();
+    }
     await expect(nickname).toHaveValue(answer);
     await expect(note).toHaveValue("$ACTION_ID_test");
     for (const snack of snacks) {

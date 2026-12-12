@@ -69,7 +69,7 @@ jobs:
     name: E2E (chromium ${{ matrix.part }})
     runs-on: ubuntu-latest
     env:
-      # Ephemeral runner VM; e2e/setup.ts stops its containers in cleanup
+      # The ephemeral runner removes the prestarted signup backend at job end.
       TESTCONTAINERS_RYUK_DISABLED: "true"
     strategy:
       fail-fast: false
@@ -135,7 +135,11 @@ jobs:
         id: containers
         background: true
         working-directory: e2e
-        run: node containers.ts
+        run: |
+          node containers.ts
+          if [[ "${{ matrix.part }}" == signup ]]; then
+            node signup.backend.ts
+          fi
       - wait: playwright-cache
       - name: Install Playwright browsers
         if: steps.playwright-cache.outputs.cache-hit != 'true'
@@ -156,6 +160,8 @@ jobs:
           pnpm --filter web build
       - wait: containers
       - name: Run browser tests against production Node server
+        env:
+          E2E_ILMO_PORT: ${{ steps.containers.outputs.ilmo_port }}
         run: pnpm --filter e2e test ${{ matrix.args }}
       - name: Save Next.js build cache
         if: matrix.browser == 'chromium' && matrix.part == '1/2' && github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && steps.next-cache.outputs.cache-hit != 'true'
