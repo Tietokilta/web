@@ -1,0 +1,74 @@
+name: Ilmomasiina compatibility
+on:
+  schedule:
+    - cron: "23 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  signup:
+    name: Signups against the deployed Ilmomasiina release
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      version: ${{ steps.tests.outputs.version }}
+    env:
+      SKIP_ENV_VALIDATION: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: package.json
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter e2e exec playwright install --only-shell chromium
+      - run: pnpm --filter @tietokilta/ui build
+      - run: pnpm --filter web build
+      - name: Run signup tests against a local copy of the deployed release
+        id: tests
+        env:
+          ILMO_CHANNEL: deployed
+        run: pnpm --filter e2e test --config=playwright.signup.config.ts
+
+  report:
+    needs: signup
+    # Replaying an older run must not resolve a newer failure.
+    if: >-
+      ${{ !cancelled() && github.event_name == 'schedule' && github.run_attempt == '1' &&
+          (needs.signup.result == 'success' || needs.signup.result == 'failure') }}
+    runs-on: ubuntu-latest
+    concurrency: ilmomasiina-nightly-issue
+    permissions:
+      issues: write
+    steps:
+      - name: Track consecutive failures in one issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.signup.result }}
+          VERSION: ${{ needs.signup.outputs.version || 'unknown' }}
+        shell: bash
+        run: |
+          issues="repos/$GITHUB_REPOSITORY/issues"
+          issue=$(gh api --paginate "$issues?state=open&per_page=100" --jq '
+            .[] | select(.pull_request == null and .user.login == "github-actions[bot]"
+              and ((.body // "") | startswith("<!-- ilmomasiina-nightly -->"))) | .number')
+          run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT"
+
+          if [[ "$RESULT" == success ]]; then
+            if [[ -n "$issue" ]]; then
+              gh api "$issues/$issue" -X PATCH -f state=closed -f state_reason=completed --silent
+            fi
+            exit 0
+          fi
+
+          body="<!-- ilmomasiina-nightly -->
+          [Latest failed signup check]($run) against Ilmomasiina $VERSION.
+
+          This issue closes automatically when the next nightly check passes."
+          if [[ -n "$issue" ]]; then
+            gh api "$issues/$issue" -X PATCH -f body="$body" --silent
+          else
+            gh api "$issues" -f title="Nightly Ilmomasiina signup check failed" -f body="$body" --silent
+          fi
