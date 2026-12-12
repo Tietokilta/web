@@ -27,6 +27,7 @@ export default defineConfig({
         "calendar.spec.ts",
         "files.spec.ts",
         "headers.spec.ts",
+        "invoice.spec.ts",
         "payload.spec.ts",
       ],
     },

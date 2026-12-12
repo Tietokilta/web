@@ -130,6 +130,10 @@ const fi = {
     Attachments: "Liitteet",
     Items: "Erittely",
     "Receipt/Product": "Kuitti/Tuote",
+    "Invalid price":
+      "Anna hinta sentin tarkkuudella väliltä 0,01–21 474 836,47 €.",
+    "Submission failed":
+      "Lähetystä ei voitu vahvistaa. Tiedot ovat edelleen lomakkeella. Tarkista ennen uutta yritystä, saapuiko lasku perille.",
     "Sent invoice": "Lasku lähetetty",
     Remove: "Poista",
     Add: "Lisää",

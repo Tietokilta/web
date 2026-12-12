@@ -230,6 +230,102 @@ test("the invoice generator form renders", async ({ page }) => {
   ).toBeVisible();
 });
 
+test("an invoice survives failed uploads and can be corrected and sent", async ({
+  page,
+}) => {
+  await page.goto("/fi/laskugeneraattori");
+  const submit = page.getByRole("button", { name: "Lähetä", exact: true });
+  const field = (name: string) => page.locator(`form [name="${name}"]`);
+  for (const [name, value] of Object.entries({
+    recipient_name: "Test User",
+    recipient_email: "test@example.com",
+    phone_number: "+358401234567",
+    street_name: "Test Street 1",
+    city: "Espoo",
+    zip: "02150",
+    subject: "Kahvi ☕",
+    description: "Test receipt",
+    bank_account_number: "FI21 1234 5600 0007 85",
+    "rows.product": "Kahvi",
+    "rows.unit_price": "1.230",
+  }))
+    await field(name).fill(value);
+  if (await field("cost_pool").count())
+    await field("cost_pool").selectOption({ index: 1 });
+  await page.locator('fieldset[name="attachments"]').getByText("Lisää").click();
+  await field("attachment_descriptions").fill("Kuitti");
+  const receipt = page.locator('input[name="attachments"]');
+  await receipt.setInputFiles({
+    name: "kuitti.png",
+    mimeType: "image/png",
+    buffer: Buffer.from("test receipt"),
+  });
+  await page.locator("#confirmation-checkbox").click();
+
+  let attempts = 0;
+  await page.route("**/invoices", async (route) => {
+    attempts++;
+    if (attempts === 1) return route.abort();
+    if (attempts === 2)
+      return route.fulfill({ status: 502, body: "<html>Bad gateway</html>" });
+    if (attempts === 3)
+      return route.fulfill({ status: 400, json: { errors: [null] } });
+    if (attempts === 4)
+      return route.fulfill({ status: 200, body: "<html>Sign in</html>" });
+    if (attempts === 5)
+      return route.fulfill({
+        status: 422,
+        json: {
+          errors: [
+            [
+              [
+                ["key", "data"],
+                ["key", "rows"],
+                ["index", "0"],
+                ["key", "product"],
+              ],
+              { message: "Invalid product" },
+            ],
+          ],
+        },
+      });
+    const body = route.request().postDataBuffer()?.toString();
+    expect(body).toContain('"unit_price":123');
+    expect(body).toContain("test receipt");
+    return route.fulfill({ status: 201, json: {} });
+  });
+
+  // Android Firefox submits without native constraint validation.
+  await submit.evaluate((button: HTMLButtonElement) => {
+    button.formNoValidate = true;
+  });
+  const price = field("rows.unit_price");
+  await price.fill("1.001");
+  await submit.click();
+  await expect(price).toBeFocused();
+  expect(attempts).toBe(0);
+  await price.fill("1.230");
+
+  for (let attempt = 1; attempt <= 4; attempt++) {
+    await submit.click();
+    await expect.poll(() => attempts).toBe(attempt);
+    await expect(submit).toBeEnabled();
+    await expect(page.getByText(/Lähetystä ei voitu vahvistaa/)).toBeVisible();
+    await expect(field("subject")).toHaveValue("Kahvi ☕");
+    await expect(receipt).toHaveValue(/kuitti.png$/);
+  }
+  await submit.click();
+  await expect(
+    page.locator('fieldset[name="rows"]').getByText("Invalid product"),
+  ).toBeVisible();
+  await expect(field("rows.product")).toBeFocused();
+  await field("rows.product").fill("Tee");
+  await submit.click();
+  await expect(field("subject")).toHaveValue("");
+  await expect(receipt).toHaveValue("");
+  expect(attempts).toBe(6);
+});
+
 test("the van reservation form shows when the van is taken and month view fills its space", async ({
   page,
 }) => {

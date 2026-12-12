@@ -130,6 +130,10 @@ const en = {
     Attachments: "Attachments",
     Items: "Items",
     "Receipt/Product": "Receipt/Product",
+    "Invalid price":
+      "Enter a price between €0.01 and €21,474,836.47 to the nearest cent.",
+    "Submission failed":
+      "We couldn't confirm submission. Your entries are still here. Check whether the invoice arrived before trying again.",
     "Sent invoice": "Sent invoice",
     Remove: "Remove",
     Add: "Add",

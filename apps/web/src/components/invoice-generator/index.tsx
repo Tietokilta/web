@@ -14,11 +14,12 @@ import {
   useRef,
   useId,
 } from "react";
-import { useFormStatus, requestFormReset } from "react-dom";
+import { requestFormReset } from "react-dom";
 import { toast } from "sonner";
 import type { Locale } from "@i18n/routing";
 import { useIsAndroidFirefox } from "@lib/use-is-android-firefox";
 import type { CostPool } from "@payload-types";
+import { env } from "../../env";
 import { SaveAction } from "../../lib/api/external/laskugeneraattori/actions";
 import { type InvoiceGeneratorFormState } from "../../lib/api/external/laskugeneraattori/index";
 import { NextIntlClientProvider, useTranslations } from "../../locales/client";
@@ -124,13 +125,15 @@ function CostPoolRow({ costPools }: { costPools: CostPool[] }) {
 }
 
 function SubmitButton({
+  pending,
   formState,
 }: {
+  pending: boolean;
   formState: InvoiceGeneratorFormState | null;
 }) {
   const t = useTranslations("invoicegenerator");
-  const { pending } = useFormStatus();
-  const errorKeys = formState?.errors ? Object.keys(formState.errors) : [];
+
+  const messages = Object.values(formState?.errors ?? {});
 
   useEffect(() => {
     if (formState?.success === true) toast.success(t("Sent invoice"));
@@ -141,9 +144,9 @@ function SubmitButton({
       <Button className="w-full max-w-sm" type="submit" disabled={pending}>
         {t("Submit")}
       </Button>
-      {formState?.success === false && errorKeys.length === 0 ? (
+      {formState?.success === false ? (
         <p data-form-status aria-live="polite" className="block text-red-600">
-          {formState.errorText}
+          {formState.errorText || messages.join(" ") || t("Submission failed")}
         </p>
       ) : null}
     </div>
@@ -290,7 +293,8 @@ function InvoiceItem({
             id={`rows[${index.toString()}].unit_price`}
             required
             step={0.01}
-            min={0}
+            min={0.01}
+            max={21474836.47}
             unit="€"
           />
         </ErrorMessageBlock>
@@ -339,8 +343,15 @@ function AttachmentRow({
 }
 
 function InvoiceGeneratorContent({ costPools }: { costPools: CostPool[] }) {
-  const [state, formAction] = useActionState(SaveAction, null);
   const t = useTranslations("invoicegenerator");
+  const [state, formAction, pending] = useActionState(
+    SaveAction.bind(
+      null,
+      env.NEXT_PUBLIC_LASKUGENERAATTORI_URL,
+      t("Invalid price"),
+    ),
+    null,
+  );
   const formRef = useRef<HTMLFormElement>(null);
   const isAndroidFirefox = useIsAndroidFirefox();
 
@@ -393,9 +404,9 @@ function InvoiceGeneratorContent({ costPools }: { costPools: CostPool[] }) {
         (document.getElementsByName(lastErrorField)[0] as HTMLElement | null) ??
         document.getElementById(lastErrorField);
       inputWithError?.focus();
-    } else {
-      document.querySelector("[data-form-status]")?.scrollIntoView();
+      if (inputWithError && document.activeElement === inputWithError) return;
     }
+    formRef.current?.querySelector("[data-form-status]")?.scrollIntoView();
 
     // Reset form on success (because it is not done automatically with handleSubmit)
     if (state?.success && formRef.current) {
@@ -533,7 +544,7 @@ function InvoiceGeneratorContent({ costPools }: { costPools: CostPool[] }) {
         <Checkbox id="confirmation-checkbox" className="my-auto" required />
       </div>
       <fieldset>
-        <SubmitButton formState={state} />
+        <SubmitButton formState={state} pending={pending} />
       </fieldset>
     </Form>
   );
