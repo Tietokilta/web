@@ -7,25 +7,18 @@ import path from "node:path";
 import { BlobServiceClient } from "@azure/storage-blob";
 import { expect } from "@playwright/test";
 import sharp from "sharp";
+import type { GenericContainer, StartedTestContainer } from "testcontainers";
 import {
-  GenericContainer,
-  Wait,
-  type StartedTestContainer,
-} from "testcontainers";
+  AZURITE_ACCOUNT,
+  AZURITE_KEY,
+  azuriteContainer,
+  mongoContainer,
+  seedDirectory,
+} from "./containers";
 import { admin } from "./fixtures";
 import { startFakeIlmomasiina } from "./ilmomasiina";
 import { startFakePakuvaraus } from "./pakuvaraus";
 
-// Renovate keeps these current, and moves mongo together with docker-compose.yml
-// renovate: datasource=docker
-const MONGO_IMAGE =
-  "mongo:7@sha256:41e8195b2791692695e1dc9bd21cd51d0a3af05fff8ace9304a5c1acf94f1ae1";
-// renovate: datasource=docker
-const AZURITE_IMAGE =
-  "mcr.microsoft.com/azure-storage/azurite:3.35.0@sha256:647c63a91102a9d8e8000aab803436e1fc85fbb285e7ce830a82ee5d6661cf37";
-
-const AZURITE_ACCOUNT = "ci";
-const AZURITE_KEY = "Y2ktc21va2UtdGVzdC1rZXk=";
 const AZURITE_CONNECTION_STRING = [
   "DefaultEndpointsProtocol=http",
   `AccountName=${AZURITE_ACCOUNT}`,
@@ -34,7 +27,6 @@ const AZURITE_CONNECTION_STRING = [
 ].join(";");
 
 const repoRoot = path.resolve(import.meta.dirname, "..");
-const seedDirectory = path.join(repoRoot, "data/gen/db");
 
 async function stopContainers(containers: StartedTestContainer[]) {
   await Promise.all(containers.map((container) => container.stop()));
@@ -58,6 +50,12 @@ async function mapConcurrent<T>(
 }
 
 export default async function setup() {
+  // Phase timings, to see where CI spends its setup time
+  const startedAt = performance.now();
+  const mark = (phase: string) =>
+    console.log(
+      `e2e setup: ${phase} after ${((performance.now() - startedAt) / 1000).toFixed(1)}s`,
+    );
   const containers: StartedTestContainer[] = [];
   let server: ChildProcess | undefined;
   let ilmomasiina: Server | undefined;
@@ -97,37 +95,6 @@ export default async function setup() {
       return started;
     };
 
-    const mongoContainer = new GenericContainer(MONGO_IMAGE)
-      .withBindMounts([{ source: seedDirectory, target: "/seed", mode: "ro" }])
-      .withExposedPorts(27017)
-      .withWaitStrategy(
-        Wait.forAll([
-          Wait.forLogMessage("Waiting for connections"),
-          Wait.forListeningPorts(),
-        ]),
-      )
-      .withStartupTimeout(60_000);
-
-    const azuriteContainer = new GenericContainer(AZURITE_IMAGE)
-      .withEnvironment({
-        AZURITE_ACCOUNTS: `${AZURITE_ACCOUNT}:${AZURITE_KEY}`,
-      })
-      // The Azure SDK can advertise a newer API version than the emulator.
-      .withCommand([
-        "azurite-blob",
-        "--blobHost",
-        "0.0.0.0",
-        "--skipApiVersionCheck",
-      ])
-      .withExposedPorts(10000)
-      .withWaitStrategy(
-        Wait.forAll([
-          Wait.forLogMessage("Azurite Blob service successfully listens"),
-          Wait.forListeningPorts(),
-        ]),
-      )
-      .withStartupTimeout(60_000);
-
     const svg = Buffer.from(
       '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#8844cc"/></svg>',
     );
@@ -139,8 +106,8 @@ export default async function setup() {
       fakePakuvarausResult,
       imagesResult,
     ] = await Promise.allSettled([
-      startContainer(mongoContainer),
-      startContainer(azuriteContainer),
+      startContainer(mongoContainer()),
+      startContainer(azuriteContainer()),
       startFakeIlmomasiina(),
       startFakePakuvaraus(),
       Promise.all([
@@ -155,6 +122,7 @@ export default async function setup() {
       })),
     ]);
 
+    mark("containers and fakes started");
     if (fakeIlmomasiinaResult.status === "fulfilled") {
       ilmomasiina = fakeIlmomasiinaResult.value.server;
     }
@@ -255,6 +223,7 @@ export default async function setup() {
       seedAzurite(),
       availablePort(),
     ]);
+    mark("seeded");
     const environment = {
       NODE_ENV: "production",
       SKIP_ENV_VALIDATION: "false",
@@ -324,6 +293,7 @@ export default async function setup() {
       )
       .toBe(200);
     process.env.E2E_BASE_URL = url;
+    mark("Next.js healthy");
     // Payload rewrites the user's session list on every sign-in, so concurrent
     // sign-ins can drop each other's sessions. This one exists before any test runs.
     const login = await fetch(`${url}/api/users/login`, {
@@ -360,6 +330,7 @@ export default async function setup() {
     });
     if (!infoScreen.ok)
       throw new Error(`Info screen setup failed: ${await infoScreen.text()}`);
+    mark("done");
     return cleanup;
   } catch (error) {
     if (webLogs) process.stderr.write(webLogs);

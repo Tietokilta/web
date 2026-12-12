@@ -18,42 +18,36 @@ test("the root redirects to the Finnish landing page", async ({ page }) => {
   ).toBeVisible();
 });
 
-test("seeded pages render", async ({ page }) => {
-  for (const [url, heading] of [
-    ["/fi/kilta/saannot", "Säännöt"],
-    ["/en/guild/rules", "Rules"],
-    ["/fi/kilta/opinnot", "Opinnot"],
-    ["/fi/viikkotiedotteet", "Viikkotiedotteet"],
-    [
-      "/en/weekly-newsletters/csg-weekly-mail-192024",
-      "CSG Weekly mail 19/2024",
-    ],
-  ]) {
-    await test.step(url, async () => {
-      const response = await page.goto(url);
-      expect(response?.status()).toBe(200);
-      await expect(
-        page.getByRole("heading", { name: heading, exact: true }).first(),
-      ).toBeVisible();
-      await expect(page.getByRole("main")).toBeVisible();
-    });
-  }
-});
+// One test per page, so the pages load in parallel
+for (const [url, heading] of [
+  ["/fi/kilta/saannot", "Säännöt"],
+  ["/en/guild/rules", "Rules"],
+  ["/fi/kilta/opinnot", "Opinnot"],
+  ["/fi/viikkotiedotteet", "Viikkotiedotteet"],
+  ["/en/weekly-newsletters/csg-weekly-mail-192024", "CSG Weekly mail 19/2024"],
+]) {
+  test(`the seeded page ${url} renders`, async ({ page }) => {
+    const response = await page.goto(url);
+    expect(response?.status()).toBe(200);
+    await expect(
+      page.getByRole("heading", { name: heading, exact: true }).first(),
+    ).toBeVisible();
+    await expect(page.getByRole("main")).toBeVisible();
+  });
+}
 
-test("event pages render from Ilmomasiina", async ({ page }) => {
-  for (const url of [
-    "/fi/tapahtumat/e2e-testitapahtuma",
-    "/en/events/e2e-testitapahtuma",
-  ]) {
-    await test.step(url, async () => {
-      const response = await page.goto(url);
-      expect(response?.status()).toBe(200);
-      await expect(
-        page.getByRole("heading", { name: "E2E-testitapahtuma", exact: true }),
-      ).toBeVisible();
-    });
-  }
-});
+for (const url of [
+  "/fi/tapahtumat/e2e-testitapahtuma",
+  "/en/events/e2e-testitapahtuma",
+]) {
+  test(`the event page ${url} renders from Ilmomasiina`, async ({ page }) => {
+    const response = await page.goto(url);
+    expect(response?.status()).toBe(200);
+    await expect(
+      page.getByRole("heading", { name: "E2E-testitapahtuma", exact: true }),
+    ).toBeVisible();
+  });
+}
 
 test("desktop navigation opens a seeded page and browser back works", async ({
   page,
@@ -99,12 +93,19 @@ function eventPagination(page: Page) {
     .filter({ visible: true });
 }
 
+// A click before hydration is lost, so repeat it until the second page opens
+async function openSecondEventPage(page: Page) {
+  await expect(async () => {
+    await eventPagination(page).getByRole("link", { name: /2$/ }).click();
+    await expect(page).toHaveURL(/\/fi\/?\?page=2$/, { timeout: 1000 });
+  }).toPass();
+}
+
 test("the landing page pages through upcoming events", async ({ page }) => {
   await page.goto("/fi");
   await expect(shownEvents(page)).toHaveText(firstEventPage);
 
-  await eventPagination(page).getByRole("link", { name: /2$/ }).click();
-  await expect(page).toHaveURL(/\/fi\/?\?page=2$/);
+  await openSecondEventPage(page);
   await expect(shownEvents(page)).toHaveText(secondEventPage);
 
   await eventPagination(page)
@@ -133,17 +134,15 @@ test("the landing page opens a linked page of upcoming events", async ({
   ).toHaveText(/2$/);
 });
 
-test("the landing page shows the first events for invalid page numbers", async ({
-  page,
-}) => {
-  for (const invalid of ["0", "3", "abc", "1.5"]) {
-    await test.step(`page=${invalid}`, async () => {
-      const response = await page.goto(`/fi?page=${invalid}`);
-      expect(response?.status()).toBe(200);
-      await expect(shownEvents(page)).toHaveText(firstEventPage);
-    });
-  }
-});
+for (const invalid of ["0", "3", "abc", "1.5"]) {
+  test(`the landing page shows the first events for page=${invalid}`, async ({
+    page,
+  }) => {
+    const response = await page.goto(`/fi?page=${invalid}`);
+    expect(response?.status()).toBe(200);
+    await expect(shownEvents(page)).toHaveText(firstEventPage);
+  });
+}
 
 test("the landing page pages through upcoming events on mobile", async ({
   page,
@@ -152,7 +151,7 @@ test("the landing page pages through upcoming events on mobile", async ({
   await page.goto("/fi");
   await expect(shownEvents(page)).toHaveText(firstEventPage);
 
-  await eventPagination(page).getByRole("link", { name: /2$/ }).click();
+  await openSecondEventPage(page);
   await expect(shownEvents(page)).toHaveText(secondEventPage);
 });
 

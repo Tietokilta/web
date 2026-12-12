@@ -43,16 +43,6 @@ jobs:
           node-version-file: package.json
           registry-url: "https://registry.npmjs.org"
 
-      - name: Get pnpm store path
-        id: pnpm-store
-        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
-      # checks.yml saves this key on the default branch, so only restore it
-      - name: Restore pnpm store
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ steps.pnpm-store.outputs.path }}
-          key: pnpm-store-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
-
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --filter @tietokilta/ui...
 
@@ -91,7 +81,8 @@ jobs:
   deploy:
     name: Deploy to Azure
     runs-on: ubuntu-latest
-    needs: publish-docker
+    # The checks run already pushed the sha- image it deploys; publish-docker only adds the latest tag
+    needs: checks
     # So one run cannot replace the image another run is waiting to see served
     concurrency:
       group: deploy-tikweb-web-prod
@@ -115,10 +106,10 @@ jobs:
       # only once the new version serves keeps the production checks from testing the swap.
       - name: Wait for the new version to serve traffic
         run: |
-          for _ in $(seq 1 120); do
+          for _ in $(seq 1 300); do
             deployed=$(curl -sI https://tietokilta.fi/next_api/health | tr -d '\r' | awk 'tolower($1) == "x-git-commit-sha:" { print $2 }' || true)
             if [ "$deployed" = "$GITHUB_SHA" ]; then exit 0; fi
-            sleep 5
+            sleep 2
           done
           echo "tietokilta.fi is still serving $deployed instead of $GITHUB_SHA"
           exit 1

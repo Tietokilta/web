@@ -1,3 +1,5 @@
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { mongooseAdapter } from "@payloadcms/db-mongodb";
 import {
   BlocksFeature,
@@ -128,7 +130,12 @@ export default buildConfig({
     fallback: true,
   },
   typescript: {
-    outputFile: new URL("../payload-types.ts", import.meta.url).pathname,
+    // Not new URL(..., import.meta.url): Turbopack would bundle the generated file, and
+    // the app builds in CI skip generating it
+    outputFile: resolve(
+      dirname(fileURLToPath(import.meta.url)),
+      "../payload-types.ts",
+    ),
     declare: false,
   },
   db: mongooseAdapter({
