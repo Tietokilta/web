@@ -127,6 +127,7 @@ const en = {
     "Unit price": "Unit price",
     "Total price": "Total price",
     Attachment: "Attachment",
+    "Change file": "Change",
     Attachments: "Attachments",
     "Missing attachment": "Choose a file or remove this attachment.",
     "Empty attachment": "This file is empty. Choose another file.",

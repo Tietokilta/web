@@ -355,16 +355,25 @@ test("receipt previews follow the selected file and row", async ({ page }) => {
       buffer,
     });
     await expect(preview).toHaveJSProperty("naturalWidth", width);
+    await expect(attachments.getByText("receipt.jpg")).toBeVisible();
     await expect(
       attachments.getByText(`${buffer.length} B`, { exact: true }),
     ).toBeVisible();
   }
+  await page.setViewportSize({ width: 375, height: 800 });
+  const pdfName = "receipt-for-the-committee-meeting-2026-12-13.pdf";
   await picker.setInputFiles({
-    name: "receipt.pdf",
+    name: pdfName,
     mimeType: "application/pdf",
     buffer: Buffer.alloc(1_500_000),
   });
   await expect(preview).toHaveCount(0);
+  await expect(attachments.getByText(pdfName)).toBeVisible();
+  await picker.scrollIntoViewIfNeeded();
+  await expect(attachments.getByText("Change", { exact: true })).toBeInViewport(
+    { ratio: 1 },
+  );
+  await expect(attachments.getByText("receipt.jpg")).toHaveCount(0);
   await expect(attachments.getByText("1.5 MB")).toBeVisible();
   await attachments.getByText("Remove").click();
   await expect(attachments.getByText("1.5 MB")).toHaveCount(0);

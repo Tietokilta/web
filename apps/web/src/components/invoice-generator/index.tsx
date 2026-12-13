@@ -220,7 +220,7 @@ function InputRowArray({
       <label htmlFor={htmlId}>
         <h2>{label}</h2>
       </label>
-      <fieldset id={htmlId} name={name}>
+      <fieldset id={htmlId} name={name} className="min-w-0">
         <div>
           {rows.map((row, index) => (
             <div key={row} id={`${htmlId}.${index.toString()}`}>
@@ -347,6 +347,7 @@ function InvoiceItem({
 
 function ReceiptPreview({ file }: { file: File }) {
   const locale = useLocale();
+  const t = useTranslations("invoicegenerator");
   const image = useRef<HTMLImageElement>(null);
   useEffect(() => {
     if (!image.current) return undefined;
@@ -364,12 +365,24 @@ function ReceiptPreview({ file }: { file: File }) {
         : `${file.size} B`;
 
   return (
-    <div className="mt-2 flex items-center gap-3 text-sm">
+    <div className="not-prose flex items-center gap-3 rounded-md border-2 border-gray-900 bg-gray-100 px-3 py-2 text-sm peer-hover:bg-gray-200 peer-focus-visible:ring-2 peer-focus-visible:ring-gray-600 peer-focus-visible:ring-offset-2">
       {/\.(jpe?g|png|gif)$/i.test(file.name) ? (
         // oxlint-disable-next-line next/no-img-element -- local blob, never uploaded for optimization
-        <img ref={image} alt="" className="size-24 rounded-sm object-contain" />
+        <img
+          ref={image}
+          alt=""
+          className="size-10 shrink-0 rounded-sm object-contain"
+        />
       ) : null}
-      <span>{size}</span>
+      <div className="min-w-0 flex-1">
+        <div className="truncate font-medium" aria-hidden="true">
+          {file.name}
+        </div>
+        <span className="text-xs text-gray-700">{size}</span>
+      </div>
+      <span aria-hidden="true" className="text-sm underline underline-offset-2">
+        {t("Change file")}
+      </span>
     </div>
   );
 }
@@ -429,7 +442,7 @@ function AttachmentRow({
   }
 
   return (
-    <fieldset ref={row}>
+    <fieldset ref={row} className="min-w-0">
       <ErrorMessageBlock
         elementName={`attachment_descriptions[${index.toString()}]`}
         formState={state}
@@ -447,21 +460,28 @@ function AttachmentRow({
         formState={state}
         message={message}
       >
-        <InputRow
-          label={t("Attachment")}
-          id={fileId}
-          name="attachments"
-          type="file"
-          accept=".jpg,.jpeg,.png,.gif,.svg,.pdf"
-          aria-describedby={message ? `${fileId}-error` : undefined}
-          onInvalid={(event) => {
-            if (event.currentTarget.validity.valueMissing)
-              setFeedback({ state, message: t("Missing attachment") });
-          }}
-          onChange={(event) => void checkReceipt(event.currentTarget)}
-          required
-        />
-        {receipt ? <ReceiptPreview file={receipt} /> : null}
+        <InputLabel name={t("Attachment")} htmlId={fileId} />
+        <div className="relative">
+          <Input
+            className={
+              receipt
+                ? "peer absolute inset-0 z-10 h-full cursor-pointer opacity-0"
+                : undefined
+            }
+            id={fileId}
+            name="attachments"
+            type="file"
+            accept=".jpg,.jpeg,.png,.gif,.svg,.pdf"
+            aria-describedby={message ? `${fileId}-error` : undefined}
+            onInvalid={(event) => {
+              if (event.currentTarget.validity.valueMissing)
+                setFeedback({ state, message: t("Missing attachment") });
+            }}
+            onChange={(event) => void checkReceipt(event.currentTarget)}
+            required
+          />
+          {receipt ? <ReceiptPreview file={receipt} /> : null}
+        </div>
       </ErrorMessageBlock>
     </fieldset>
   );

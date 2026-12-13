@@ -127,6 +127,7 @@ const fi = {
     "Unit price": "Yksikköhinta",
     "Total price": "Yhteensä",
     Attachment: "Liite",
+    "Change file": "Vaihda",
     Attachments: "Liitteet",
     "Missing attachment": "Valitse tiedosto tai poista liite.",
     "Empty attachment": "Tiedosto on tyhjä. Valitse toinen tiedosto.",
