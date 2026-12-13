@@ -133,8 +133,9 @@ const en = {
     "Empty attachment": "This file is empty. Choose another file.",
     "Unsupported attachment": "Choose a JPG, PNG, GIF, SVG or PDF file.",
     "Checking attachment": "Checking image…",
+    "Sending invoice": "Sending invoice…",
     "Unreadable image":
-      "This image could not be opened. Save it again or choose another image.",
+      "This image could not be opened. Choose another file or export the image as a new JPG or PNG.",
     Items: "Items",
     "Receipt/Product": "Receipt/Product",
     "Too large":

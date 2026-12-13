@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Checkbox, Input, Textarea } from "@tietokilta/ui";
+import { Button, Checkbox, FileIcon, Input, Textarea } from "@tietokilta/ui";
 import Form from "next/form";
 import { useParams } from "next/navigation";
 import {
@@ -149,10 +149,16 @@ function SubmitButton({
 
   return (
     <div>
-      <Button className="w-full max-w-sm" type="submit" disabled={pending}>
-        {t("Submit")}
+      <Button
+        className="w-full max-w-sm"
+        type="submit"
+        disabled={pending}
+        aria-live="polite"
+      >
+        {pending ? t("Sending invoice") : t("Submit")}
       </Button>
-      {formState?.success === false &&
+      {!pending &&
+      formState?.success === false &&
       (!hasFieldErrors || formState.errorText) ? (
         <p data-form-status aria-live="polite" className="block text-red-600">
           {formState.tooLarge
@@ -373,7 +379,14 @@ function ReceiptPreview({ file }: { file: File }) {
           alt=""
           className="size-10 shrink-0 rounded-sm object-contain"
         />
-      ) : null}
+      ) : (
+        <span
+          aria-hidden="true"
+          className="grid size-10 shrink-0 place-items-center text-gray-700"
+        >
+          <FileIcon className="size-6" />
+        </span>
+      )}
       <div className="min-w-0 flex-1">
         <div className="truncate font-medium" aria-hidden="true">
           {file.name}
@@ -397,10 +410,12 @@ function AttachmentRow({
   const t = useTranslations("invoicegenerator");
   const fileId = `attachments[${index.toString()}]`;
   const row = useRef<HTMLFieldSetElement>(null);
-  const [receipt, setReceipt] = useState<File>();
+  const [selection, setSelection] = useState<File | "checking">();
+  const checking = selection === "checking";
+  const receipt = checking ? undefined : selection;
   useEffect(() => {
     const form = row.current?.form;
-    const clear = () => setReceipt(undefined);
+    const clear = () => setSelection(undefined);
     form?.addEventListener("reset", clear);
     return () => form?.removeEventListener("reset", clear);
   }, []);
@@ -413,11 +428,11 @@ function AttachmentRow({
 
   async function checkReceipt(input: HTMLInputElement) {
     const file = input.files?.[0];
-    function report(error: string) {
+    function report(error: string, status?: "checking") {
       // A replacement may finish decoding before the previous selection.
       if (input.files?.[0] !== file) return;
-      input.setCustomValidity(error);
-      setReceipt(error ? undefined : file);
+      input.setCustomValidity(status ? t("Checking attachment") : error);
+      setSelection(status ?? (error ? undefined : file));
       setFeedback({ state, message: error });
     }
 
@@ -431,7 +446,7 @@ function AttachmentRow({
     )
       return report("");
 
-    report(t("Checking attachment"));
+    report("", "checking");
     try {
       const bitmap = await createImageBitmap(file);
       bitmap.close();
@@ -472,7 +487,14 @@ function AttachmentRow({
             name="attachments"
             type="file"
             accept=".jpg,.jpeg,.png,.gif,.svg,.pdf"
-            aria-describedby={message ? `${fileId}-error` : undefined}
+            aria-invalid={message ? true : undefined}
+            aria-describedby={
+              checking
+                ? `${fileId}-status`
+                : message
+                  ? `${fileId}-error`
+                  : undefined
+            }
             onInvalid={(event) => {
               if (event.currentTarget.validity.valueMissing)
                 setFeedback({ state, message: t("Missing attachment") });
@@ -482,6 +504,11 @@ function AttachmentRow({
           />
           {receipt ? <ReceiptPreview file={receipt} /> : null}
         </div>
+        {checking ? (
+          <output id={`${fileId}-status`} className="text-sm text-gray-700">
+            {t("Checking attachment")}
+          </output>
+        ) : null}
       </ErrorMessageBlock>
     </fieldset>
   );

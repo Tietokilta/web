@@ -343,6 +343,7 @@ test("receipt previews follow the selected file and row", async ({ page }) => {
   await attachments.getByText("Add").click();
   const picker = attachments.locator('input[type="file"]');
   const preview = attachments.locator("img");
+  const fileIcon = attachments.locator("svg");
   for (const width of [40, 80]) {
     const buffer = await sharp({
       create: { width, height: 100, channels: 3, background: "white" },
@@ -355,6 +356,7 @@ test("receipt previews follow the selected file and row", async ({ page }) => {
       buffer,
     });
     await expect(preview).toHaveJSProperty("naturalWidth", width);
+    await expect(fileIcon).toHaveCount(0);
     await expect(attachments.getByText("receipt.jpg")).toBeVisible();
     await expect(
       attachments.getByText(`${buffer.length} B`, { exact: true }),
@@ -369,14 +371,23 @@ test("receipt previews follow the selected file and row", async ({ page }) => {
   });
   await expect(preview).toHaveCount(0);
   await expect(attachments.getByText(pdfName)).toBeVisible();
+  await expect(fileIcon).toBeVisible();
   await picker.scrollIntoViewIfNeeded();
   await expect(attachments.getByText("Change", { exact: true })).toBeInViewport(
     { ratio: 1 },
   );
   await expect(attachments.getByText("receipt.jpg")).toHaveCount(0);
   await expect(attachments.getByText("1.5 MB")).toBeVisible();
+  await picker.setInputFiles({
+    name: "receipt.svg",
+    mimeType: "image/svg+xml",
+    buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'),
+  });
+  await expect(attachments.getByText("receipt.svg")).toBeVisible();
+  await expect(fileIcon).toBeVisible();
+  await expect(preview).toHaveCount(0);
   await attachments.getByText("Remove").click();
-  await expect(attachments.getByText("1.5 MB")).toHaveCount(0);
+  await expect(fileIcon).toHaveCount(0);
 });
 
 test("an invoice survives failed uploads and can be corrected and sent", async ({
@@ -394,6 +405,7 @@ test("an invoice survives failed uploads and can be corrected and sent", async (
     buffer: Buffer.from("broken"),
   });
   await expect(receipt).toHaveAccessibleDescription(/Kuvaa ei voi avata/);
+  await expect(receipt).toHaveAttribute("aria-invalid", "true");
   const preview = page.locator('fieldset[name="attachments"] img');
   await expect(preview).toHaveCount(0);
   const png = await sharp({
@@ -407,13 +419,18 @@ test("an invoice survives failed uploads and can be corrected and sent", async (
     buffer: png,
   });
   await expect(receipt).toHaveAccessibleDescription("");
+  await expect(receipt).not.toHaveAttribute("aria-invalid", "true");
+  const firstUpload = Promise.withResolvers<void>();
   let attempts = 0;
   await page.route("**/invoices", async (route) => {
     attempts++;
     expect(route.request().postDataBuffer()?.toString()).toContain(
       '"unit_price":1234}',
     );
-    if (attempts === 1) return route.abort();
+    if (attempts === 1) {
+      await firstUpload.promise;
+      return route.abort();
+    }
     if (attempts === 2)
       return route.fulfill({ status: 502, body: "<html>Bad gateway</html>" });
     if (attempts === 3)
@@ -483,6 +500,15 @@ test("an invoice survives failed uploads and can be corrected and sent", async (
 
   for (let attempt = 1; attempt <= 4; attempt++) {
     await submit.click();
+    if (attempt === 1) {
+      try {
+        await expect(
+          page.getByRole("button", { name: "Lähetetään laskua…" }),
+        ).toBeDisabled();
+      } finally {
+        firstUpload.resolve();
+      }
+    }
     await expect.poll(() => attempts).toBe(attempt);
     await expect(submit).toBeEnabled();
     await expect(page.getByText(/Lähetystä ei voitu vahvistaa/)).toBeVisible();
