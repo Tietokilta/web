@@ -337,6 +337,39 @@ test("invalid receipts block invoice submission", async ({ page }) => {
   expect(attempts).toBe(0);
 });
 
+test("receipt previews follow the selected file and row", async ({ page }) => {
+  await page.goto("/en/invoice-generator");
+  const attachments = page.locator('fieldset[name="attachments"]');
+  await attachments.getByText("Add").click();
+  const picker = attachments.locator('input[type="file"]');
+  const preview = attachments.locator("img");
+  for (const width of [40, 80]) {
+    const buffer = await sharp({
+      create: { width, height: 100, channels: 3, background: "white" },
+    })
+      .jpeg()
+      .toBuffer();
+    await picker.setInputFiles({
+      name: "receipt.jpg",
+      mimeType: "image/jpeg",
+      buffer,
+    });
+    await expect(preview).toHaveJSProperty("naturalWidth", width);
+    await expect(
+      attachments.getByText(`${buffer.length} B`, { exact: true }),
+    ).toBeVisible();
+  }
+  await picker.setInputFiles({
+    name: "receipt.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.alloc(1_500_000),
+  });
+  await expect(preview).toHaveCount(0);
+  await expect(attachments.getByText("1.5 MB")).toBeVisible();
+  await attachments.getByText("Remove").click();
+  await expect(attachments.getByText("1.5 MB")).toHaveCount(0);
+});
+
 test("an invoice survives failed uploads and can be corrected and sent", async ({
   page,
 }) => {
@@ -352,6 +385,8 @@ test("an invoice survives failed uploads and can be corrected and sent", async (
     buffer: Buffer.from("broken"),
   });
   await expect(receipt).toHaveAccessibleDescription(/Kuvaa ei voi avata/);
+  const preview = page.locator('fieldset[name="attachments"] img');
+  await expect(preview).toHaveCount(0);
   const png = await sharp({
     create: { width: 10, height: 10, channels: 3, background: "white" },
   })
@@ -444,6 +479,7 @@ test("an invoice survives failed uploads and can be corrected and sent", async (
     await expect(page.getByText(/Lähetystä ei voitu vahvistaa/)).toBeVisible();
     await expect(field("subject")).toHaveValue("Kahvi ☕");
     await expect(receipt).toHaveValue(/kuitti.png$/);
+    await expect(preview).toHaveJSProperty("naturalWidth", 10);
   }
   await submit.click();
   await expect(page.getByText(/Pienennä liitteitä/)).toBeVisible();
@@ -466,6 +502,7 @@ test("an invoice survives failed uploads and can be corrected and sent", async (
   await price.press("Enter");
   await expect(field("subject")).toHaveValue("");
   await expect(receipt).toHaveValue("");
+  await expect(preview).toHaveCount(0);
   expect(attempts).toBe(7);
 });
 

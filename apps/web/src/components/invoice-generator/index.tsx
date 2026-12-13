@@ -345,6 +345,35 @@ function InvoiceItem({
   );
 }
 
+function ReceiptPreview({ file }: { file: File }) {
+  const locale = useLocale();
+  const image = useRef<HTMLImageElement>(null);
+  useEffect(() => {
+    if (!image.current) return undefined;
+    const url = URL.createObjectURL(file);
+    image.current.src = url;
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+
+  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
+  const size =
+    file.size >= 1_000_000
+      ? `${number.format(file.size / 1_000_000)} MB`
+      : file.size >= 1000
+        ? `${number.format(file.size / 1000)} kB`
+        : `${file.size} B`;
+
+  return (
+    <div className="mt-2 flex items-center gap-3 text-sm">
+      {/\.(jpe?g|png|gif)$/i.test(file.name) ? (
+        // oxlint-disable-next-line next/no-img-element -- local blob, never uploaded for optimization
+        <img ref={image} alt="" className="size-24 rounded-sm object-contain" />
+      ) : null}
+      <span>{size}</span>
+    </div>
+  );
+}
+
 function AttachmentRow({
   state,
   index,
@@ -354,6 +383,14 @@ function AttachmentRow({
 }) {
   const t = useTranslations("invoicegenerator");
   const fileId = `attachments[${index.toString()}]`;
+  const row = useRef<HTMLFieldSetElement>(null);
+  const [receipt, setReceipt] = useState<File>();
+  useEffect(() => {
+    const form = row.current?.form;
+    const clear = () => setReceipt(undefined);
+    form?.addEventListener("reset", clear);
+    return () => form?.removeEventListener("reset", clear);
+  }, []);
   const [feedback, setFeedback] = useState<{
     state: typeof state;
     message: string;
@@ -367,6 +404,7 @@ function AttachmentRow({
       // A replacement may finish decoding before the previous selection.
       if (input.files?.[0] !== file) return;
       input.setCustomValidity(error);
+      setReceipt(error ? undefined : file);
       setFeedback({ state, message: error });
     }
 
@@ -391,7 +429,7 @@ function AttachmentRow({
   }
 
   return (
-    <fieldset>
+    <fieldset ref={row}>
       <ErrorMessageBlock
         elementName={`attachment_descriptions[${index.toString()}]`}
         formState={state}
@@ -423,6 +461,7 @@ function AttachmentRow({
           onChange={(event) => void checkReceipt(event.currentTarget)}
           required
         />
+        {receipt ? <ReceiptPreview file={receipt} /> : null}
       </ErrorMessageBlock>
     </fieldset>
   );
