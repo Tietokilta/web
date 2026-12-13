@@ -392,6 +392,13 @@ test("an invoice survives failed uploads and can be corrected and sent", async (
               ],
               { message: "Invalid product" },
             ],
+            [
+              [
+                ["key", "attachments"],
+                ["index", "0"],
+              ],
+              { message: "Invalid receipt" },
+            ],
           ],
         },
       });
@@ -445,7 +452,14 @@ test("an invoice survives failed uploads and can be corrected and sent", async (
     page.locator('fieldset[name="rows"]').getByText("Invalid product"),
   ).toBeVisible();
   await expect(page.getByText("Check invoice", { exact: true })).toBeVisible();
+  await expect(receipt).toHaveAccessibleDescription("Invalid receipt");
   await expect(field("rows.product")).toBeFocused();
+  await receipt.setInputFiles({
+    name: "replacement.png",
+    mimeType: "image/png",
+    buffer: png,
+  });
+  await expect(receipt).toHaveAccessibleDescription("");
   await field("rows.product").fill("Tee");
   await price.clear();
   await price.pressSequentially("12.3400");

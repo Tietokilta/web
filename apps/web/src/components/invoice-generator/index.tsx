@@ -354,7 +354,12 @@ function AttachmentRow({
 }) {
   const t = useTranslations("invoicegenerator");
   const fileId = `attachments[${index.toString()}]`;
-  const [message, setMessage] = useState<string>();
+  const [feedback, setFeedback] = useState<{
+    state: typeof state;
+    message: string;
+  }>();
+  const message =
+    feedback?.state === state ? feedback.message : state?.errors?.[fileId];
 
   async function checkReceipt(input: HTMLInputElement) {
     const file = input.files?.[0];
@@ -362,7 +367,7 @@ function AttachmentRow({
       // A replacement may finish decoding before the previous selection.
       if (input.files?.[0] !== file) return;
       input.setCustomValidity(error);
-      setMessage(error);
+      setFeedback({ state, message: error });
     }
 
     if (!file) return report("");
@@ -413,7 +418,7 @@ function AttachmentRow({
           aria-describedby={message ? `${fileId}-error` : undefined}
           onInvalid={(event) => {
             if (event.currentTarget.validity.valueMissing)
-              setMessage(t("Missing attachment"));
+              setFeedback({ state, message: t("Missing attachment") });
           }}
           onChange={(event) => void checkReceipt(event.currentTarget)}
           required
