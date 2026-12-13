@@ -411,6 +411,10 @@ function AttachmentRow({
           type="file"
           accept=".jpg,.jpeg,.png,.gif,.svg,.pdf"
           aria-describedby={message ? `${fileId}-error` : undefined}
+          onInvalid={(event) => {
+            if (event.currentTarget.validity.valueMissing)
+              setMessage(t("Missing attachment"));
+          }}
           onChange={(event) => void checkReceipt(event.currentTarget)}
           required
         />
@@ -440,7 +444,7 @@ function InvoiceGeneratorContent({ costPools }: { costPools: CostPool[] }) {
       event.target.querySelectorAll<HTMLInputElement>(
         'input[name="attachments"]',
       ),
-    ).find((input) => input.validity.customError);
+    ).find((input) => !input.checkValidity());
     if (invalidReceipt) {
       invalidReceipt.focus();
       return;

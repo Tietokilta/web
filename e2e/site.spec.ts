@@ -291,6 +291,15 @@ test("invalid receipts block invoice submission", async ({ page }) => {
   await field("attachment_descriptions").fill("Receipt");
   const receipt = page.locator('input[name="attachments"]');
   const submit = page.getByRole("button", { name: "Submit", exact: true });
+  // Android Firefox uses the form's noValidate path.
+  await receipt.evaluate((input: HTMLInputElement) => {
+    input.form!.noValidate = true;
+  });
+  await submit.click();
+  await expect(receipt).toHaveAccessibleDescription(
+    "Choose a file or remove this attachment.",
+  );
+  expect(attempts).toBe(0);
   for (const [name, contents, error] of [
     ["empty.pdf", "", /file is empty/],
     ["empty.png", "", /file is empty/],
@@ -304,11 +313,6 @@ test("invalid receipts block invoice submission", async ({ page }) => {
       buffer: Buffer.from(contents),
     });
     await expect(receipt).toHaveAccessibleDescription(error);
-    // Android Firefox uses the form's noValidate path.
-    if (name === "broken.JPG")
-      await receipt.evaluate((input: HTMLInputElement) => {
-        input.form!.noValidate = true;
-      });
     await submit.click();
     await expect(receipt).toBeFocused();
     expect(attempts).toBe(0);

@@ -128,6 +128,7 @@ const fi = {
     "Total price": "Yhteensä",
     Attachment: "Liite",
     Attachments: "Liitteet",
+    "Missing attachment": "Valitse tiedosto tai poista liite.",
     "Empty attachment": "Tiedosto on tyhjä. Valitse toinen tiedosto.",
     "Unsupported attachment":
       "Valitse JPG-, PNG-, GIF-, SVG- tai PDF-tiedosto.",
