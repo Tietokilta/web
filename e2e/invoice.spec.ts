@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { test, expect } from "@playwright/test";
 import sharp from "sharp";
 import {
@@ -49,40 +50,92 @@ test("invoice prices preserve exact cents and reject fractions of a cent", () =>
   }
 });
 
-test("the Rust invoice generator validates and accepts the form with a receipt", async () => {
-  const generator = await invoiceContainer().start();
-  try {
-    const url = `http://${generator.getHost()}:${generator.getMappedPort(3000)}`;
-    const form = new FormData();
-    for (const [name, value] of Object.entries({
-      recipient_name: "Test User",
-      recipient_email: "test@example.com",
-      phone_number: "+358401234567",
-      street_name: "Test Street 1",
-      city: "Espoo",
-      zip: "02150",
-      subject: "Kahvi ☕",
-      description: "Test receipt",
-      bank_account_number: "invalid",
-      attachment_descriptions: "Kuitti",
-    }))
-      form.set(name, value);
-    const png = await sharp({
+const invoiceTest = test.extend<{ invoice: { url: string; form: FormData } }>({
+  // oxlint-disable-next-line no-empty-pattern
+  invoice: async ({}, use) => {
+    const generator = await invoiceContainer().start();
+    try {
+      const url = `http://${generator.getHost()}:${generator.getMappedPort(3000)}`;
+      const form = new FormData();
+      for (const [name, value] of Object.entries({
+        recipient_name: "Test User",
+        recipient_email: "test@example.com",
+        phone_number: "+358401234567",
+        street_name: "Test Street 1",
+        city: "Espoo",
+        zip: "02150",
+        subject: "Kahvi ☕",
+        description: "Test receipt",
+        bank_account_number: "FI21 1234 5600 0007 85",
+        attachment_descriptions: "Kuitti",
+      }))
+        form.set(name, value);
+      for (const price of ["0,01", "1.23", "10"]) {
+        form.append("rows.product", "Kahvi");
+        form.append("rows.unit_price", price);
+      }
+
+      await use({ url, form });
+    } finally {
+      await generator.stop();
+    }
+  },
+});
+
+invoiceTest(
+  "the invoice form handles Rust receipt responses",
+  async ({ invoice: { url, form } }) => {
+    const submit = (receipt: File) => {
+      form.set("attachments", receipt);
+      return SaveAction(url, (key) => key, null, form);
+    };
+    const image = sharp({
       create: { width: 10, height: 10, channels: 3, background: "white" },
-    })
-      .png()
-      .toBuffer();
-    form.set("attachments", new File([new Uint8Array(png)], "kuitti.png"));
-    for (const price of ["0,01", "1.23", "10"]) {
-      form.append("rows.product", "Kahvi");
-      form.append("rows.unit_price", price);
+    });
+    const png = new File(
+      [new Uint8Array(await image.png().toBuffer())],
+      "kuitti.png",
+    );
+    const iban = form.get("bank_account_number") as string;
+    form.set("bank_account_number", "invalid");
+    expect((await submit(png)).errors?.bank_account_number).toBeTruthy();
+    form.set("bank_account_number", iban);
+
+    expect(await submit(png)).toEqual({ success: true });
+    const webp = new File(
+      [new Uint8Array(await image.webp().toBuffer())],
+      "kuitti.webp",
+    );
+    expect(await submit(webp)).toMatchObject({
+      success: false,
+      errorText: expect.stringContaining("kuitti.webp"),
+    });
+    for (const receipt of [
+      new File(["broken"], "broken.JPG"),
+      new File([], "empty.png"),
+    ]) {
+      expect((await submit(receipt)).success, receipt.name).toBe(false);
     }
 
-    const submit = () => SaveAction(url, (key) => key, null, form);
-    expect((await submit()).errors?.bank_account_number).toBeTruthy();
-    form.set("bank_account_number", "FI21 1234 5600 0007 85");
-    expect(await submit()).toEqual({ success: true });
-  } finally {
-    await generator.stop();
-  }
-});
+    const pdf = await readFile(new URL("./receipt.pdf", import.meta.url));
+    for (const receipt of [
+      new File([new Uint8Array(await image.jpeg().toBuffer())], "kuitti.JPG"),
+      new File([new Uint8Array(pdf)], "kuitti.pdf"),
+    ]) {
+      expect(await submit(receipt), receipt.name).toEqual({ success: true });
+    }
+  },
+);
+
+invoiceTest(
+  "an unreadable PDF must not count as a successful invoice",
+  async ({ invoice: { url, form } }) => {
+    form.set("attachments", new File(["not a pdf"], "broken.pdf"));
+    const result = await SaveAction(url, (key) => key, null, form);
+    test.fail(
+      true,
+      "The pinned generator returns 201 and silently omits this receipt.",
+    );
+    expect(result.success).toBe(false);
+  },
+);

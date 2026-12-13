@@ -1,4 +1,5 @@
 import type { APIRequestContext, Page } from "@playwright/test";
+import sharp from "sharp";
 import { test, expect } from "./fixtures";
 
 test.afterEach(async ({ page }) => {
@@ -277,6 +278,65 @@ test("invoice prices show the error for each row and focus the first", async ({
   await expect(prices.first()).toBeFocused();
 });
 
+test("invalid receipts block invoice submission", async ({ page }) => {
+  let attempts = 0;
+  await page.route("**/invoices", (route) => {
+    attempts++;
+    return route.fulfill({ status: 201, json: {} });
+  });
+  await page.goto("/en/invoice-generator");
+  const field = await fillInvoice(page);
+  await field("rows.unit_price").fill("1");
+  await page.locator('fieldset[name="attachments"]').getByText("Add").click();
+  await field("attachment_descriptions").fill("Receipt");
+  const receipt = page.locator('input[name="attachments"]');
+  const submit = page.getByRole("button", { name: "Submit", exact: true });
+  // Android Firefox uses the form's noValidate path.
+  await receipt.evaluate((input: HTMLInputElement) => {
+    input.form!.noValidate = true;
+  });
+  await submit.click();
+  await expect(receipt).toHaveAccessibleDescription(
+    "Choose a file or remove this attachment.",
+  );
+  expect(attempts).toBe(0);
+  for (const [name, contents, error] of [
+    ["empty.pdf", "", /file is empty/],
+    ["empty.png", "", /file is empty/],
+    ["receipt.heic", "photo", /Choose a JPG/],
+    ["receipt.webp", "photo", /Choose a JPG/],
+    ["broken.JPG", "broken", /could not be opened/],
+  ] as const) {
+    await receipt.setInputFiles({
+      name,
+      mimeType: "application/octet-stream",
+      buffer: Buffer.from(contents),
+    });
+    await expect(receipt).toHaveAccessibleDescription(error);
+    await submit.click();
+    await expect(receipt).toBeFocused();
+    expect(attempts).toBe(0);
+  }
+
+  // Neither file exceeds the limit alone. Build them in the browser to avoid
+  // transferring 24 MiB through Playwright.
+  await page.locator('fieldset[name="attachments"]').getByText("Add").click();
+  await field("attachment_descriptions").nth(1).fill("Second receipt");
+  for (const input of await receipt.all()) {
+    await input.evaluate((element: HTMLInputElement) => {
+      const files = new DataTransfer();
+      files.items.add(
+        new File([new Uint8Array(12 * 1024 * 1024)], "large.pdf"),
+      );
+      element.files = files.files;
+      element.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  }
+  await submit.click();
+  await expect(page.getByText(/The invoice is too large/)).toBeVisible();
+  expect(attempts).toBe(0);
+});
+
 test("an invoice survives failed uploads and can be corrected and sent", async ({
   page,
 }) => {
@@ -287,10 +347,22 @@ test("an invoice survives failed uploads and can be corrected and sent", async (
   await field("attachment_descriptions").fill("Kuitti");
   const receipt = page.locator('input[name="attachments"]');
   await receipt.setInputFiles({
+    name: "rikki.jpg",
+    mimeType: "image/jpeg",
+    buffer: Buffer.from("broken"),
+  });
+  await expect(receipt).toHaveAccessibleDescription(/Kuvaa ei voi avata/);
+  const png = await sharp({
+    create: { width: 10, height: 10, channels: 3, background: "white" },
+  })
+    .png()
+    .toBuffer();
+  await receipt.setInputFiles({
     name: "kuitti.png",
     mimeType: "image/png",
-    buffer: Buffer.from("test receipt"),
+    buffer: png,
   });
+  await expect(receipt).toHaveAccessibleDescription("");
   let attempts = 0;
   await page.route("**/invoices", async (route) => {
     attempts++;
@@ -320,11 +392,17 @@ test("an invoice survives failed uploads and can be corrected and sent", async (
               ],
               { message: "Invalid product" },
             ],
+            [
+              [
+                ["key", "attachments"],
+                ["index", "0"],
+              ],
+              { message: "Invalid receipt" },
+            ],
           ],
         },
       });
-    const body = route.request().postDataBuffer()?.toString();
-    expect(body).toContain("test receipt");
+    expect(route.request().postDataBuffer()?.includes(png)).toBe(true);
     return route.fulfill({ status: 201, json: {} });
   });
 
@@ -374,7 +452,14 @@ test("an invoice survives failed uploads and can be corrected and sent", async (
     page.locator('fieldset[name="rows"]').getByText("Invalid product"),
   ).toBeVisible();
   await expect(page.getByText("Check invoice", { exact: true })).toBeVisible();
+  await expect(receipt).toHaveAccessibleDescription("Invalid receipt");
   await expect(field("rows.product")).toBeFocused();
+  await receipt.setInputFiles({
+    name: "replacement.png",
+    mimeType: "image/png",
+    buffer: png,
+  });
+  await expect(receipt).toHaveAccessibleDescription("");
   await field("rows.product").fill("Tee");
   await price.clear();
   await price.pressSequentially("12.3400");

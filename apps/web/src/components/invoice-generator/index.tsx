@@ -353,6 +353,42 @@ function AttachmentRow({
   index: number;
 }) {
   const t = useTranslations("invoicegenerator");
+  const fileId = `attachments[${index.toString()}]`;
+  const [feedback, setFeedback] = useState<{
+    state: typeof state;
+    message: string;
+  }>();
+  const message =
+    feedback?.state === state ? feedback.message : state?.errors?.[fileId];
+
+  async function checkReceipt(input: HTMLInputElement) {
+    const file = input.files?.[0];
+    function report(error: string) {
+      // A replacement may finish decoding before the previous selection.
+      if (input.files?.[0] !== file) return;
+      input.setCustomValidity(error);
+      setFeedback({ state, message: error });
+    }
+
+    if (!file) return report("");
+    if (!file.size) return report(t("Empty attachment"));
+    if (!/\.(jpe?g|png|gif|svg|pdf)$/i.test(file.name))
+      return report(t("Unsupported attachment"));
+    if (
+      /\.(pdf|svg)$/i.test(file.name) ||
+      typeof createImageBitmap !== "function"
+    )
+      return report("");
+
+    report(t("Checking attachment"));
+    try {
+      const bitmap = await createImageBitmap(file);
+      bitmap.close();
+      return report("");
+    } catch {
+      return report(t("Unreadable image"));
+    }
+  }
 
   return (
     <fieldset>
@@ -369,14 +405,22 @@ function AttachmentRow({
         />
       </ErrorMessageBlock>
       <ErrorMessageBlock
-        elementName={`attachments[${index.toString()}]`}
+        elementName={fileId}
         formState={state}
+        message={message}
       >
         <InputRow
           label={t("Attachment")}
-          id={`attachments[${index.toString()}]`}
+          id={fileId}
           name="attachments"
           type="file"
+          accept=".jpg,.jpeg,.png,.gif,.svg,.pdf"
+          aria-describedby={message ? `${fileId}-error` : undefined}
+          onInvalid={(event) => {
+            if (event.currentTarget.validity.valueMissing)
+              setFeedback({ state, message: t("Missing attachment") });
+          }}
+          onChange={(event) => void checkReceipt(event.currentTarget)}
           required
         />
       </ErrorMessageBlock>
@@ -400,6 +444,16 @@ function InvoiceGeneratorContent({ costPools }: { costPools: CostPool[] }) {
       throw new Error("Form submission event target is not a form element");
 
     event.preventDefault();
+    // Android Firefox skips native form validation.
+    const invalidReceipt = Array.from(
+      event.target.querySelectorAll<HTMLInputElement>(
+        'input[name="attachments"]',
+      ),
+    ).find((input) => !input.checkValidity());
+    if (invalidReceipt) {
+      invalidReceipt.focus();
+      return;
+    }
     const formData = new FormData(event.target);
 
     const payloadSize = calculateFormDataSize(formData);

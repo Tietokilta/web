@@ -18,6 +18,8 @@ export const invoiceContainer = () =>
   new GenericContainer(GENERATOR)
     .withEnvironment({
       MAILGUN_DISABLE: "true",
+      // Exercise the receipt matrix without hitting the five-request burst limit.
+      RATE_LIMIT_BURST_SIZE: "20",
       BIND_ADDR: "0.0.0.0",
       CMS_URL: "http://127.0.0.1:1",
     })

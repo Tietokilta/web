@@ -128,6 +128,12 @@ const en = {
     "Total price": "Total price",
     Attachment: "Attachment",
     Attachments: "Attachments",
+    "Missing attachment": "Choose a file or remove this attachment.",
+    "Empty attachment": "This file is empty. Choose another file.",
+    "Unsupported attachment": "Choose a JPG, PNG, GIF, SVG or PDF file.",
+    "Checking attachment": "Checking image…",
+    "Unreadable image":
+      "This image could not be opened. Save it again or choose another image.",
     Items: "Items",
     "Receipt/Product": "Receipt/Product",
     "Too large":
