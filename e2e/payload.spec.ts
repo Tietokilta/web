@@ -4,6 +4,30 @@ import { test, expect } from "./fixtures";
 // that only the server needs must not reach them.
 const htmlBudget = 300_000;
 
+test("the admin can find a seeded page by ID and topic in drafts", async ({
+  request,
+}) => {
+  const pages = await request.get("/api/pages", {
+    params: { depth: 0, "where[path][equals]": "/fi/kilta/saannot" },
+  });
+  expect(pages.ok()).toBe(true);
+  const {
+    docs: [page],
+  } = await pages.json();
+
+  const drafts = await request.get("/api/pages", {
+    headers: { Authorization: `JWT ${process.env.E2E_ADMIN_TOKEN}` },
+    params: {
+      draft: true,
+      depth: 0,
+      "where[id][in]": page.id,
+      "where[topic.value][equals]": page.topic.value,
+    },
+  });
+  expect(drafts.ok()).toBe(true);
+  expect((await drafts.json()).docs).toMatchObject([{ id: page.id }]);
+});
+
 for (const url of [
   "/fi/kilta/saannot",
   "/en/guild/rules",
