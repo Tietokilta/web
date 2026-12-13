@@ -1,4 +1,7 @@
+import type { InvoiceReport } from "./diagnostics";
+
 export interface InvoiceGeneratorFormState {
+  report?: InvoiceReport;
   success?: boolean;
   errorText?: string;
   tooLarge?: boolean;

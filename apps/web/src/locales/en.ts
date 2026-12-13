@@ -134,6 +134,25 @@ const en = {
     "Unsupported attachment": "Choose a JPG, PNG, GIF, SVG or PDF file.",
     "Checking attachment": "Checking image…",
     "Sending invoice": "Sending invoice…",
+    "Error ID": "Error ID",
+    "Error help":
+      "If you ask for help, include the error ID or copied details.",
+    "Report time": "Time",
+    "Report error": "Error",
+    "Report device": "Browser and OS",
+    "Report version": "Build",
+    "Report rows": "Invoice rows",
+    "Report files": "Attachments",
+    "Report online": "online",
+    "Report offline": "offline",
+    "Read failed": "read failed",
+    "Read succeeded": "read succeeded",
+    "Copy error details": "Copy error details",
+    Copied: "Copied",
+    "Copy manually":
+      "Couldn't copy to the clipboard. Copy the error details below.",
+    "Rate limited":
+      "Too many attempts. Your entries are still here. Wait a few minutes and try again.",
     "Unreadable image":
       "This image could not be opened. Choose another file or export the image as a new JPG or PNG.",
     Items: "Items",
@@ -147,7 +166,7 @@ const en = {
     "Price positive": "The price must be greater than zero.",
     "Price too high": "The maximum unit price is €21 474 836.47.",
     "Submission failed":
-      "We couldn't confirm submission. Your entries are still here. Check whether the invoice arrived before trying again.",
+      "We couldn't confirm that the invoice was sent. Your entries are still here. Before trying again, check your email for a copy of the invoice.",
     "Sent invoice": "Sent invoice",
     Remove: "Remove",
     Add: "Add",
