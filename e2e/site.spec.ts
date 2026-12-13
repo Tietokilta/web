@@ -293,7 +293,9 @@ test("invalid receipts block invoice submission", async ({ page }) => {
   const submit = page.getByRole("button", { name: "Submit", exact: true });
   for (const [name, contents, error] of [
     ["empty.pdf", "", /file is empty/],
+    ["empty.png", "", /file is empty/],
     ["receipt.heic", "photo", /Choose a JPG/],
+    ["receipt.webp", "photo", /Choose a JPG/],
     ["broken.JPG", "broken", /could not be opened/],
   ] as const) {
     await receipt.setInputFiles({
@@ -311,6 +313,24 @@ test("invalid receipts block invoice submission", async ({ page }) => {
     await expect(receipt).toBeFocused();
     expect(attempts).toBe(0);
   }
+
+  // Neither file exceeds the limit alone. Build them in the browser to avoid
+  // transferring 24 MiB through Playwright.
+  await page.locator('fieldset[name="attachments"]').getByText("Add").click();
+  await field("attachment_descriptions").nth(1).fill("Second receipt");
+  for (const input of await receipt.all()) {
+    await input.evaluate((element: HTMLInputElement) => {
+      const files = new DataTransfer();
+      files.items.add(
+        new File([new Uint8Array(12 * 1024 * 1024)], "large.pdf"),
+      );
+      element.files = files.files;
+      element.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  }
+  await submit.click();
+  await expect(page.getByText(/The invoice is too large/)).toBeVisible();
+  expect(attempts).toBe(0);
 });
 
 test("an invoice survives failed uploads and can be corrected and sent", async ({
