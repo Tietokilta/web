@@ -127,14 +127,16 @@ const fi = {
     "Unit price": "Yksikköhinta",
     "Total price": "Yhteensä",
     Attachment: "Liite",
+    "Change file": "Vaihda",
     Attachments: "Liitteet",
     "Missing attachment": "Valitse tiedosto tai poista liite.",
     "Empty attachment": "Tiedosto on tyhjä. Valitse toinen tiedosto.",
     "Unsupported attachment":
       "Valitse JPG-, PNG-, GIF-, SVG- tai PDF-tiedosto.",
     "Checking attachment": "Tarkistetaan kuvaa…",
+    "Sending invoice": "Lähetetään laskua…",
     "Unreadable image":
-      "Kuvaa ei voi avata. Tallenna se uudelleen tai valitse toinen kuva.",
+      "Kuvaa ei voi avata. Valitse toinen tiedosto tai tallenna kuva uudelleen JPG- tai PNG-muodossa.",
     Items: "Erittely",
     "Receipt/Product": "Kuitti/Tuote",
     "Too large": "Lasku on liian suuri. Pienennä liitteitä ja yritä uudelleen.",
