@@ -20,7 +20,7 @@ ENV PATH="$PNPM_HOME:$PATH"
 COPY --from=ghcr.io/pnpm/pnpm:12.16.1@sha256:33081d3d2c96ba582d316cfd630f0f43961d9c60ff919b50edd1835a1462976b /opt/pnpm /opt/pnpm
 RUN for bin in pnpm pn pnpx pnx; do ln -s "/opt/pnpm/$bin" "/usr/local/bin/$bin"; done
 # renovate: datasource=npm depName=turbo
-ARG TURBO_VERSION=2.11.13
+ARG TURBO_VERSION=2.11.14
 RUN npm install --global turbo@${TURBO_VERSION}
 WORKDIR /app
 
