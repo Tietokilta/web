@@ -135,6 +135,25 @@ const fi = {
       "Valitse JPG-, PNG-, GIF-, SVG- tai PDF-tiedosto.",
     "Checking attachment": "Tarkistetaan kuvaa…",
     "Sending invoice": "Lähetetään laskua…",
+    "Error ID": "Virhetunnus",
+    "Error help":
+      "Jos pyydät apua, liitä mukaan virhetunnus tai kopioidut virhetiedot.",
+    "Report time": "Aika",
+    "Report error": "Virhe",
+    "Report device": "Selain ja käyttöjärjestelmä",
+    "Report version": "Versio",
+    "Report rows": "Laskurivejä",
+    "Report files": "Liitteitä",
+    "Report online": "verkkoyhteys",
+    "Report offline": "ei verkkoyhteyttä",
+    "Read failed": "luku epäonnistui",
+    "Read succeeded": "luku onnistui",
+    "Copy error details": "Kopioi virhetiedot",
+    Copied: "Kopioitu",
+    "Copy manually":
+      "Kopiointi leikepöydälle ei onnistunut. Kopioi virhetiedot tästä.",
+    "Rate limited":
+      "Liian monta lähetysyritystä. Tietosi ovat yhä lomakkeella. Odota muutama minuutti ja yritä uudelleen.",
     "Unreadable image":
       "Kuvaa ei voi avata. Valitse toinen tiedosto tai tallenna kuva uudelleen JPG- tai PNG-muodossa.",
     Items: "Erittely",
@@ -148,7 +167,7 @@ const fi = {
     "Price positive": "Hinnan on oltava suurempi kuin nolla.",
     "Price too high": "Yksikköhinta voi olla enintään 21 474 836,47 €.",
     "Submission failed":
-      "Lähetystä ei voitu vahvistaa. Tiedot ovat edelleen lomakkeella. Tarkista ennen uutta yritystä, saapuiko lasku perille.",
+      "Laskun lähetystä ei voitu vahvistaa. Tietosi ovat yhä lomakkeella. Tarkista ennen uutta yritystä, saitko laskusta kopion sähköpostiisi.",
     "Sent invoice": "Lasku lähetetty",
     Remove: "Poista",
     Add: "Lisää",

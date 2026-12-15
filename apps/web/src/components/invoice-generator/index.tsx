@@ -24,6 +24,7 @@ import {
   priceSchema,
   SaveAction,
 } from "../../lib/api/external/laskugeneraattori/actions";
+import type { InvoiceReport } from "../../lib/api/external/laskugeneraattori/diagnostics";
 import { type InvoiceGeneratorFormState } from "../../lib/api/external/laskugeneraattori/index";
 import {
   NextIntlClientProvider,
@@ -131,6 +132,78 @@ function CostPoolRow({ costPools }: { costPools: CostPool[] }) {
   );
 }
 
+function ErrorDetails({ report }: { report: InvoiceReport }) {
+  const t = useTranslations("invoicegenerator");
+  const [copy, setCopy] = useState<"copied" | "manual">();
+  const manual = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (copy === "manual") manual.current?.focus();
+    if (copy !== "copied") return undefined;
+    const timer = setTimeout(() => setCopy(undefined), 3000);
+    return () => clearTimeout(timer);
+  }, [copy]);
+
+  const status = report.status ? ` (HTTP ${report.status})` : "";
+  const connection = t(report.online ? "Report online" : "Report offline");
+  const engine = report.chromiumMajor
+    ? ` (Chromium ${report.chromiumMajor})`
+    : "";
+  const os = [report.os, report.osMajor].filter(Boolean).join(" ");
+  const text = [
+    `${t("Error ID")}: ${report.id}`,
+    `${t("Report time")}: ${report.time}`,
+    `${t("Report error")}: ${report.category}${status}, ${report.durationMs} ms, ${connection}`,
+    `${t("Report version")}: ${report.build} (${report.locale})`,
+    `${t("Report device")}: ${report.browser}${engine}, ${os}`,
+    `${t("Report rows")}: ${report.rows}`,
+    `${t("Report files")}: ${report.attachmentCount} (${report.totalKiB} KiB)`,
+    ...report.attachments.map(({ format, sizeKiB, firstByte }) => {
+      const file = `${format.toUpperCase()} ${sizeKiB} KiB`;
+      if (firstByte === "unchecked") return file;
+      return `${file}, ${t(firstByte === "read" ? "Read succeeded" : "Read failed")}`;
+    }),
+  ].join("\n");
+
+  async function copyDetails() {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopy("copied");
+    } catch {
+      setCopy("manual");
+    }
+  }
+  return (
+    <div className="not-prose mt-3 space-y-2 text-sm">
+      <div>
+        {t("Error ID")}{" "}
+        <code className="select-all">{report.id.slice(0, 8)}</code>
+      </div>
+      <p>{t("Error help")}</p>
+      <button
+        type="button"
+        className="cursor-pointer underline underline-offset-2"
+        onClick={() => void copyDetails()}
+      >
+        {t("Copy error details")}
+      </button>
+      <output className="ml-2">{copy === "copied" ? t("Copied") : null}</output>
+      {copy === "manual" ? (
+        <label className="block">
+          {t("Copy manually")}
+          <textarea
+            ref={manual}
+            readOnly
+            value={text}
+            rows={6}
+            onFocus={(event) => event.currentTarget.select()}
+            className="block w-full rounded-md border p-2 font-mono text-xs"
+          />
+        </label>
+      ) : null}
+    </div>
+  );
+}
+
 function SubmitButton({
   pending,
   formState,
@@ -160,11 +233,18 @@ function SubmitButton({
       {!pending &&
       formState?.success === false &&
       (!hasFieldErrors || formState.errorText) ? (
-        <p data-form-status aria-live="polite" className="block text-red-600">
-          {formState.tooLarge
-            ? t("Too large")
-            : formState.errorText || t("Submission failed")}
-        </p>
+        <>
+          <p data-form-status aria-live="polite" className="block text-red-600">
+            {formState.tooLarge
+              ? t("Too large")
+              : formState.report?.category === "rate_limited"
+                ? t("Rate limited")
+                : formState.errorText || t("Submission failed")}
+          </p>
+          {formState.report && !formState.tooLarge ? (
+            <ErrorDetails key={formState.report.id} report={formState.report} />
+          ) : null}
+        </>
       ) : null}
     </div>
   );
@@ -514,10 +594,18 @@ function AttachmentRow({
   );
 }
 
-function InvoiceGeneratorContent({ costPools }: { costPools: CostPool[] }) {
+type InvoiceProps = { costPools: CostPool[]; build: string };
+function InvoiceGeneratorContent({ costPools, build }: InvoiceProps) {
   const t = useTranslations("invoicegenerator");
+  const locale = useLocale();
   const [state, formAction, pending] = useActionState(
-    SaveAction.bind(null, env.NEXT_PUBLIC_LASKUGENERAATTORI_URL, t),
+    (_previous: InvoiceGeneratorFormState | null, form: FormData) =>
+      SaveAction(
+        env.NEXT_PUBLIC_LASKUGENERAATTORI_URL,
+        t,
+        { build, locale },
+        form,
+      ),
     null,
   );
   const formRef = useRef<HTMLFormElement>(null);
@@ -730,14 +818,14 @@ function InvoiceGeneratorContent({ costPools }: { costPools: CostPool[] }) {
   );
 }
 
-export function InvoiceGeneratorForm({ costPools }: { costPools: CostPool[] }) {
+export function InvoiceGeneratorForm(props: InvoiceProps) {
   const params = useParams<{ locale: Locale }>();
   const locale = params.locale;
   const messages = locales[locale] as Messages;
 
   return (
     <NextIntlClientProvider locale={locale} messages={messages}>
-      <InvoiceGeneratorContent costPools={costPools} />
+      <InvoiceGeneratorContent {...props} />
     </NextIntlClientProvider>
   );
 }

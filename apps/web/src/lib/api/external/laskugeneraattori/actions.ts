@@ -1,6 +1,7 @@
 "use client";
 
 import { z } from "zod";
+import { reportFailure, type InvoiceReport } from "./diagnostics";
 import {
   type InvoiceGeneratorFormState,
   type LaskugeneraattoriRequest,
@@ -66,7 +67,7 @@ export function priceSchema(t: (key: PriceMessage) => string) {
 export async function SaveAction(
   baseUrl: string,
   t: (key: PriceMessage) => string,
-  currentState: unknown,
+  context: Pick<InvoiceReport, "locale" | "build"> | null,
   formData: FormData,
 ): Promise<InvoiceGeneratorFormState> {
   const products = formData.getAll("rows.product");
@@ -114,25 +115,47 @@ export async function SaveAction(
     data.append("attachments", attachment);
   });
 
+  const start = performance.now();
+  let status: number | null = null;
+  let signal: AbortSignal | undefined;
+  async function failed(
+    category: InvoiceReport["category"],
+    details: InvoiceGeneratorFormState = {},
+  ) {
+    const report = context
+      ? await reportFailure(
+          context,
+          category,
+          status,
+          performance.now() - start,
+          rows.length,
+          attachments,
+        )
+      : undefined;
+    return { ...details, success: false, report };
+  }
   try {
+    signal = AbortSignal.timeout(180_000);
     const res = await fetch(`${baseUrl}/invoices`, {
       method: "POST",
       body: data,
-      signal: AbortSignal.timeout(180_000),
+      signal,
     });
     // Only a created invoice confirms delivery. A redirect can end on a 200 HTML page.
     if (res.status === 201) return { success: true };
 
-    if (res.status === 413) return { success: false, tooLarge: true };
+    status = res.status || null;
+    if (status === 413) return failed("payload_too_large", { tooLarge: true });
+    if (status === 429) return failed("rate_limited");
+    if (status !== null && status >= 500) return failed("generator_error");
 
     const body: unknown = await res.json();
     const validation = validationResponse.safeParse(body);
     if (!validation.success) {
       const error = z.object({ error: z.string() }).safeParse(body);
-      return {
-        success: false,
-        errorText: res.status === 400 ? error.data?.error : undefined,
-      };
+      return status === 400 && error.success
+        ? failed("validation_failed", { errorText: error.data.error })
+        : failed("unexpected_response");
     }
 
     const errors: Record<string, string> = {};
@@ -151,9 +174,18 @@ export async function SaveAction(
         generalErrors.push(detail.message);
       }
     }
-    return { success: false, errors, errorText: generalErrors.join(" ") };
+    return failed("validation_failed", {
+      errors,
+      errorText: generalErrors.join(" "),
+    });
   } catch {
     // Network failures and non-JSON proxy responses must leave the form intact.
-    return { success: false };
+    return failed(
+      signal?.aborted
+        ? "request_timeout"
+        : status === null
+          ? "fetch_failed"
+          : "unexpected_response",
+    );
   }
 }

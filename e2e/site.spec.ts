@@ -390,6 +390,142 @@ test("receipt previews follow the selected file and row", async ({ page }) => {
   await expect(fileIcon).toHaveCount(0);
 });
 
+test("invoice diagnostics exclude private data and survive logging and clipboard failures", async ({
+  page,
+  browserName,
+}) => {
+  await page.goto("/en/invoice-generator");
+  const field = await fillInvoice(page);
+  await field("rows.unit_price").fill("12.34");
+  await page.locator('fieldset[name="attachments"]').getByText("Add").click();
+  await field("attachment_descriptions").fill("Private description");
+  await page.locator('input[name="attachments"]').setInputFiles({
+    name: "private-receipt.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("Confidential contents"),
+  });
+  const submit = page.getByRole("button", { name: "Submit", exact: true });
+  const copy = page.getByRole("button", { name: "Copy error details" });
+  const path = "/next_api/invoice-diagnostics";
+  let attempts = 0;
+  await page.route("**/invoices", (route) => {
+    attempts++;
+    return route.fulfill({
+      status: attempts === 1 ? 500 : 429,
+      json: { error: "Private backend message" },
+    });
+  });
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async (text: string) => {
+          document.body.dataset.copied = text;
+        },
+      },
+    });
+  });
+  const logged = page.waitForResponse("**" + path);
+  await submit.click();
+  const response = await logged;
+  expect(response.status()).toBe(204);
+  const request = response.request();
+  expect(request.headers().referer).toBeUndefined();
+  const report = JSON.parse(request.postData()!);
+  expect(report).toEqual({
+    id: expect.stringMatching(/^[\da-f-]{36}$/),
+    time: expect.stringMatching(/^\d{4}-/),
+    build: expect.stringMatching(/^([a-f0-9]{8}|unknown)$/),
+    locale: "en",
+    category: "generator_error",
+    status: 500,
+    durationMs: expect.any(Number),
+    online: true,
+    browser: expect.stringMatching(/^(Chrome|Firefox)$/),
+    chromiumMajor: browserName === "firefox" ? null : expect.any(Number),
+    os: expect.any(String),
+    osMajor: null,
+    rows: 1,
+    attachmentCount: 1,
+    totalKiB: 1,
+    attachments: [{ format: "pdf", sizeKiB: 1, firstByte: "unchecked" }],
+  });
+  await page.clock.install();
+  await copy.click();
+  await expect(page.getByText("Copied", { exact: true })).toBeVisible();
+  await page.clock.fastForward(3100);
+  await expect(page.getByText("Copied", { exact: true })).toHaveCount(0);
+  const copied = await page.locator("body").getAttribute("data-copied");
+  expect(copied?.split("\n")).toEqual([
+    `Error ID: ${report.id}`,
+    `Time: ${report.time}`,
+    `Error: generator_error (HTTP 500), ${report.durationMs} ms, online`,
+    `Build: ${report.build} (en)`,
+    `Browser and OS: ${report.browser}${report.chromiumMajor ? ` (Chromium ${report.chromiumMajor})` : ""}, ${report.os}`,
+    "Invoice rows: 1",
+    "Attachments: 1 (1 KiB)",
+    "PDF 1 KiB",
+  ]);
+  await expect(page.getByText(/If you ask for help/)).toBeVisible();
+  expect(copied).not.toMatch(
+    /private|confidential|Test User|example.com|358401234567|02150|Espoo|Test Street|FI21|Kahvi|12\.34|Test receipt/i,
+  );
+  await expect(page.getByText(report.id.slice(0, 8))).toBeVisible();
+  expect(
+    (
+      await page.request.post(path, {
+        data: { ...report, recipient: "private" },
+      })
+    ).status(),
+  ).toBe(400);
+  expect(
+    (
+      await page.request.post(path, {
+        data: {
+          ...report,
+          attachments: [{ ...report.attachments[0], filename: "private" }],
+        },
+      })
+    ).status(),
+  ).toBe(400);
+  expect(
+    (
+      await page.request.post(path, { data: { extra: "x".repeat(4096) } })
+    ).status(),
+  ).toBe(413);
+  await page.route("**" + path, (route) => route.abort());
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", { value: undefined });
+  });
+  const failedLog = page.waitForRequest("**" + path);
+  await submit.click();
+  await expect(page.getByText(/Too many attempts/)).toBeVisible();
+  await copy.click();
+  const fallback = page.getByLabel(/Couldn't copy to the clipboard/);
+  const second = JSON.parse((await failedLog).postData()!);
+  expect(second).toMatchObject({ category: "rate_limited", status: 429 });
+  expect(second.id).not.toEqual(report.id);
+  await expect(fallback).toBeFocused();
+  expect(await fallback.inputValue()).toContain(`Error ID: ${second.id}\n`);
+  await expect(fallback).toHaveValue(/rate_limited \(HTTP 429\)/);
+  await expect(field("recipient_name")).toHaveValue("Test User");
+  expect(attempts).toBe(2);
+
+  // Simulate the invoice timeout without waiting three minutes.
+  await page.evaluate(() => {
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    AbortSignal.timeout = (ms) =>
+      ms === 180_000 ? AbortSignal.abort() : timeout(ms);
+  });
+  const timedOut = page.waitForRequest("**" + path);
+  await submit.click();
+  expect((await timedOut).postDataJSON()).toMatchObject({
+    category: "request_timeout",
+    status: null,
+  });
+  await expect(page.getByText(/check your email for a copy/)).toBeVisible();
+});
+
 test("an invoice survives failed uploads and can be corrected and sent", async ({
   page,
 }) => {
@@ -421,6 +557,14 @@ test("an invoice survives failed uploads and can be corrected and sent", async (
   await expect(receipt).toHaveAccessibleDescription("");
   await expect(receipt).not.toHaveAttribute("aria-invalid", "true");
   const firstUpload = Promise.withResolvers<void>();
+  const failures: string[] = [];
+  await page.route("**/next_api/invoice-diagnostics", (route) => {
+    const report = route.request().postDataJSON();
+    failures.push(report.category);
+    if (report.category === "fetch_failed")
+      expect(report.attachments[0].firstByte).toBe("read");
+    return route.fulfill({ status: 204 });
+  });
   let attempts = 0;
   await page.route("**/invoices", async (route) => {
     attempts++;
@@ -439,6 +583,21 @@ test("an invoice survives failed uploads and can be corrected and sent", async (
       return route.fulfill({ status: 200, body: "<html>Sign in</html>" });
     if (attempts === 5) return route.fulfill({ status: 413 });
     if (attempts === 6)
+      return route.fulfill({
+        status: 422,
+        json: {
+          errors: [
+            [
+              [
+                ["key", "data"],
+                ["key", "bank_account_number"],
+              ],
+              { message: "Invalid IBAN" },
+            ],
+          ],
+        },
+      });
+    if (attempts === 7)
       return route.fulfill({
         status: 422,
         json: {
@@ -511,13 +670,19 @@ test("an invoice survives failed uploads and can be corrected and sent", async (
     }
     await expect.poll(() => attempts).toBe(attempt);
     await expect(submit).toBeEnabled();
-    await expect(page.getByText(/Lähetystä ei voitu vahvistaa/)).toBeVisible();
+    await expect(
+      page.getByText(/saitko laskusta kopion sähköpostiisi/),
+    ).toBeVisible();
     await expect(field("subject")).toHaveValue("Kahvi ☕");
     await expect(receipt).toHaveValue(/kuitti.png$/);
     await expect(preview).toHaveJSProperty("naturalWidth", 10);
   }
   await submit.click();
   await expect(page.getByText(/Pienennä liitteitä/)).toBeVisible();
+  await expect(page.getByText("Kopioi virhetiedot")).toHaveCount(0);
+  await submit.click();
+  await expect(page.getByText("Invalid IBAN")).toBeVisible();
+  await expect(page.getByText("Kopioi virhetiedot")).toHaveCount(0);
   await submit.click();
   await expect(
     page.locator('fieldset[name="rows"]').getByText("Invalid product"),
@@ -537,8 +702,18 @@ test("an invoice survives failed uploads and can be corrected and sent", async (
   await price.press("Enter");
   await expect(field("subject")).toHaveValue("");
   await expect(receipt).toHaveValue("");
+  await expect(page.getByText("Kopioi virhetiedot")).toHaveCount(0);
+  expect(failures).toEqual([
+    "fetch_failed",
+    "generator_error",
+    "unexpected_response",
+    "unexpected_response",
+    "payload_too_large",
+    "validation_failed",
+    "validation_failed",
+  ]);
   await expect(preview).toHaveCount(0);
-  expect(attempts).toBe(7);
+  expect(attempts).toBe(8);
 });
 
 test("the van reservation form shows when the van is taken and month view fills its space", async ({
