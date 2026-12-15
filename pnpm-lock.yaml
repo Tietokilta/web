@@ -278,11 +278,11 @@ importers:
         specifier: 'catalog:'
         version: 4.3.5
       '@tietokilta/ilmomasiina-client':
-        specifier: 3.0.0-alpha.13
-        version: 3.0.0-alpha.13(react@19.3.1)
+        specifier: 3.0.0-alpha.14
+        version: 3.0.0-alpha.14(react@19.3.1)
       '@tietokilta/ilmomasiina-models':
-        specifier: 3.0.0-alpha.13
-        version: 3.0.0-alpha.13
+        specifier: 3.0.0-alpha.14
+        version: 3.0.0-alpha.14
       '@tietokilta/pakuvaraus-client':
         specifier: ^0.2.0
         version: 0.2.0
@@ -2678,16 +2678,16 @@ packages:
     peerDependencies:
       tailwindcss: '>=3.0.0 || >=4.0.0 || insiders'
 
-  '@tietokilta/ilmomasiina-client@3.0.0-alpha.13':
-    resolution: {integrity: sha512-c/rCh98hz21SR5BGslrZxWsE7aiaRNkxTEaWzLtac4Smi1Bo0yieSSvZo8xeFmTuPcrTCucSxE5MCSpPgdLJ1Q==}
+  '@tietokilta/ilmomasiina-client@3.0.0-alpha.14':
+    resolution: {integrity: sha512-UaKZDx3lrK6dEf22YI4H6CTyX9J72AH4xxBB9zUWCvqjiEWeJEvYZyFKDWXZjMn5LW0tNNEG5Lanl4EWgJDSvw==}
     peerDependencies:
       react: ^17 || ^18 || ^19
     peerDependenciesMeta:
       react:
         optional: true
 
-  '@tietokilta/ilmomasiina-models@3.0.0-alpha.13':
-    resolution: {integrity: sha512-4S/IvDSVLXEofSR1l3FPL9xOKdD5HaZGrAwCn65nftpTVjUMzY4PEdK0n5/zlqSN8IfH7QBOn3Q9iAyIxKOrDA==}
+  '@tietokilta/ilmomasiina-models@3.0.0-alpha.14':
+    resolution: {integrity: sha512-/A0CbgLZ4tXIFa80PfPpi7ATOO5bJipVjr9LG8MjWOlWzlC/6eSSv4NF/Tx9VvGNu9WYWvEmSk+I3w+ipSiH8g==}
 
   '@tietokilta/pakuvaraus-client@0.2.0':
     resolution: {integrity: sha512-DBv6KEFADPH6jaurgAkV/I8roqfDBUdOS/E0Qr1lQitFsAa0jZgcUZcGK/nAB7YPZjEMmJqnEhfQZt587FbLdg==}
@@ -7483,14 +7483,14 @@ snapshots:
       postcss-selector-parser: 6.0.10
       tailwindcss: 4.3.5
 
-  '@tietokilta/ilmomasiina-client@3.0.0-alpha.13(react@19.3.1)':
+  '@tietokilta/ilmomasiina-client@3.0.0-alpha.14(react@19.3.1)':
     dependencies:
-      '@tietokilta/ilmomasiina-models': 3.0.0-alpha.13
+      '@tietokilta/ilmomasiina-models': 3.0.0-alpha.14
       lodash-es: 4.18.1
     optionalDependencies:
       react: 19.3.1
 
-  '@tietokilta/ilmomasiina-models@3.0.0-alpha.13':
+  '@tietokilta/ilmomasiina-models@3.0.0-alpha.14':
     dependencies:
       typebox: 1.4.9
 
