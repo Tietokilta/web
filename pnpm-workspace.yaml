@@ -25,6 +25,11 @@ minimumReleaseAge: 1440
 
 autoInstallPeers: true
 
+# Payload 3.97 pins Lexical 0.50 and uses Monaco 0.58. Keep their HTML parsers patched.
+overrides:
+  "@lexical/headless@0.50.0>happy-dom": 21.0.4
+  "monaco-editor@0.58.0>dompurify": 3.5.1
+
 # Drop catalog entries that no package uses anymore
 catalogPrune: true
 
