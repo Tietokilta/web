@@ -14,7 +14,7 @@ export async function startFakeOidc() {
   const clientId = "e2e-google.apps.example.org";
   const clientSecret = `test_${randomUUID()}`;
   const codes = new Map<string, URLSearchParams>();
-  const credentials = new Set<string>();
+  const credentials = new Set([clientSecret]);
 
   const server = createServer(async (req, res) => {
     const { pathname, searchParams } = new URL(req.url ?? "/", issuer);
@@ -27,6 +27,10 @@ export async function startFakeOidc() {
         issuer,
         authorization_endpoint: `${issuer}/authorize`,
         token_endpoint: `${issuer}/token`,
+        token_endpoint_auth_methods_supported: [
+          "client_secret_post",
+          "client_secret_basic",
+        ],
         jwks_uri: `${issuer}/jwks`,
         response_types_supported: ["code"],
         subject_types_supported: ["public"],
@@ -67,14 +71,20 @@ export async function startFakeOidc() {
     const code = body.get("code")!;
     const params = codes.get(code);
     codes.delete(code);
-    const basic = req.headers.authorization?.match(/^Basic (.+)$/)?.[1];
-    const credentialsText = Buffer.from(basic ?? "", "base64").toString();
+    // Google advertises Basic, but rejects the encoded credentials sent by
+    // oauth4webapi. Require the form fields used by Google's token exchange.
+    if (
+      req.headers.authorization ||
+      body.get("client_id") !== clientId ||
+      body.get("client_secret") !== clientSecret
+    ) {
+      return json({ error: "invalid_client" }, 401);
+    }
     const challenge = createHash("sha256")
       .update(body.get("code_verifier") ?? "")
       .digest("base64url");
     if (
       !params ||
-      decodeURIComponent(credentialsText) !== `${clientId}:${clientSecret}` ||
       body.get("grant_type") !== "authorization_code" ||
       body.get("redirect_uri") !== params.get("redirect_uri") ||
       params.get("code_challenge_method") !== "S256" ||

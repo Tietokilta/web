@@ -125,7 +125,7 @@ interface Provider {
   name: string;
   issuer: string;
   clientId: string;
-  clientSecret: string;
+  clientAuth: client.ClientAuth;
   resolveUser: (
     req: PayloadRequest,
     claims: z.infer<typeof verifiedIdentity>,
@@ -136,7 +136,7 @@ export function oidcEndpoints({
   name,
   issuer: issuerUrl,
   clientId,
-  clientSecret,
+  clientAuth,
   resolveUser,
 }: Provider): Endpoint[] {
   const path = `/oauth/${name}`;
@@ -154,8 +154,8 @@ export function oidcEndpoints({
     const config = await client.discovery(
       issuer,
       clientId,
-      clientSecret,
-      client.ClientSecretBasic(clientSecret),
+      undefined,
+      clientAuth,
       loopback ? { execute: [client.allowInsecureRequests] } : undefined,
     );
     client.enableNonRepudiationChecks(config);
@@ -227,6 +227,7 @@ export function oidcEndpoints({
             }),
           );
         } catch {
+          req.payload.logger.warn(`OIDC ${name} authorization failed`);
           return redirect(req, failure);
         }
       },
@@ -235,15 +236,19 @@ export function oidcEndpoints({
       method: "get",
       path: `${path}/callback`,
       handler: async (req) => {
+        let stage = "transaction cookie";
         try {
           const cookie = parseCookies(req.headers).get(cookieName);
-          if (!cookie) return redirect(req, failure);
+          if (!cookie) throw new Error("Missing transaction cookie");
           const { state, nonce, codeVerifier } = decrypt(name, cookie);
           // The proxy's internal host must never become the redirect_uri.
           const currentUrl = new URL(redirectUri());
           currentUrl.search = req.searchParams.toString();
+          stage = "discovery";
+          const config = await configuration();
+          stage = "authorization code grant";
           const tokens = await client.authorizationCodeGrant(
-            await configuration(),
+            config,
             currentUrl,
             {
               pkceCodeVerifier: codeVerifier,
@@ -252,13 +257,24 @@ export function oidcEndpoints({
               idTokenExpected: true,
             },
           );
-          const user = await resolveUser(
-            req,
-            verifiedIdentity.parse(tokens.claims()),
-          );
+          stage = "identity verification";
+          const identity = verifiedIdentity.parse(tokens.claims());
+          stage = "account lookup";
+          const user = await resolveUser(req, identity);
+          stage = "session creation";
           return redirect(req, "/admin", "", await sessionCookie(req, user));
-        } catch {
-          // OAuth errors can contain credentials. Never log or forward them.
+        } catch (error) {
+          // Only log fixed labels. Provider errors can contain credentials.
+          if (
+            error instanceof client.WWWAuthenticateChallengeError ||
+            (error instanceof client.ResponseBodyError &&
+              error.error === "invalid_client")
+          ) {
+            stage = "client authentication";
+          }
+          req.payload.logger.warn(
+            `OIDC ${name} callback failed during ${stage}`,
+          );
           return redirect(req, failure);
         }
       },

@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { ClientSecretPost } from "openid-client";
 import { defaultGoogleIssuer, env } from "../../env";
 import { oidcEndpoints } from "./oidc";
 
@@ -7,7 +8,9 @@ export function googleOidcEndpoints() {
     name: "google",
     issuer: env.GOOGLE_OAUTH_ISSUER ?? defaultGoogleIssuer,
     clientId: env.GOOGLE_OAUTH_CLIENT_ID ?? "",
-    clientSecret: env.GOOGLE_OAUTH_CLIENT_SECRET ?? "",
+    // Google rejects oauth4webapi's encoded Basic credentials despite discovery
+    // advertising support. https://github.com/panva/oauth4webapi/issues/165
+    clientAuth: ClientSecretPost(env.GOOGLE_OAUTH_CLIENT_SECRET),
     async resolveUser(req, { iss, sub, email }) {
       const googleIdentityKey = `${iss}\0${sub}`;
       const { payload } = req;
