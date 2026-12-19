@@ -32,6 +32,7 @@ import {
   useTranslations,
 } from "../../locales/client";
 import { locales, type Messages } from "../../locales/index";
+import { compressReceipt } from "./compress-receipt";
 
 const MAX_PAYLOAD_SIZE = 24 * 1024 * 1024; // 24MB in bytes
 
@@ -508,11 +509,19 @@ function AttachmentRow({
 
   async function checkReceipt(input: HTMLInputElement) {
     const file = input.files?.[0];
-    function report(error: string, status?: "checking") {
+    function report(error: string, result?: "checking" | File) {
       // A replacement may finish decoding before the previous selection.
       if (input.files?.[0] !== file) return;
-      input.setCustomValidity(status ? t("Checking attachment") : error);
-      setSelection(status ?? (error ? undefined : file));
+      if (result instanceof File && result !== file) {
+        // The preview, size check, diagnostics and upload all use the same file.
+        const files = new DataTransfer();
+        files.items.add(result);
+        input.files = files.files;
+      }
+      input.setCustomValidity(
+        result === "checking" ? t("Checking attachment") : error,
+      );
+      setSelection(error ? undefined : (result ?? file));
       setFeedback({ state, message: error });
     }
 
@@ -527,12 +536,19 @@ function AttachmentRow({
       return report("");
 
     report("", "checking");
+    let bitmap: ImageBitmap;
     try {
-      const bitmap = await createImageBitmap(file);
-      bitmap.close();
-      return report("");
+      bitmap = await createImageBitmap(file);
     } catch {
       return report(t("Unreadable image"));
+    }
+    try {
+      return report("", await compressReceipt(file, bitmap));
+    } catch {
+      // If encoding or replacing the selection fails, keep the validated original.
+      return report("");
+    } finally {
+      bitmap.close();
     }
   }
 
