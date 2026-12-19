@@ -1085,3 +1085,19 @@ test("landing page images load through Payload and Next image optimization", asy
   expect(mediaResponse.ok()).toBe(true);
   expect(mediaResponse.headers()["content-type"]).toMatch(/^image\//);
 });
+
+test("admin login offers Google sign-in and a generic error", async ({
+  page,
+}) => {
+  await page.goto("/admin/login?oidc_error=sign_in_failed");
+  const link = page.getByRole("link", { name: "Sign in with Google" });
+  await expect(link).toHaveAttribute(
+    "href",
+    "/api/users/oauth/google/authorize",
+  );
+  await expect(
+    page.getByText("Google sign-in failed. Please try again."),
+  ).toBeVisible();
+  await link.click();
+  await expect(page).toHaveURL(/\/admin$/);
+});

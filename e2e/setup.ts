@@ -17,6 +17,7 @@ import {
 } from "./containers";
 import { admin } from "./fixtures";
 import { startFakeIlmomasiina } from "./ilmomasiina";
+import { startFakeOidc } from "./oidc";
 import { startFakePakuvaraus } from "./pakuvaraus";
 
 const AZURITE_CONNECTION_STRING = [
@@ -64,6 +65,7 @@ export async function setupWeb(ilmoUrl?: string) {
   let server: ChildProcess | undefined;
   let ilmomasiina: Server | undefined;
   let pakuvaraus: Server | undefined;
+  let oidc: Awaited<ReturnType<typeof startFakeOidc>> | undefined;
   let webLogs = "";
 
   async function cleanup() {
@@ -81,6 +83,14 @@ export async function setupWeb(ilmoUrl?: string) {
       await mkdir(path.join(import.meta.dirname, "test-results"), {
         recursive: true,
       });
+      if (
+        oidc &&
+        [...oidc.credentials].some((value) => webLogs.includes(value))
+      ) {
+        throw new Error(
+          "An OIDC credential appeared in the production server log",
+        );
+      }
       await writeFile(
         path.join(import.meta.dirname, "test-results/web.log"),
         webLogs,
@@ -88,6 +98,7 @@ export async function setupWeb(ilmoUrl?: string) {
     } finally {
       ilmomasiina?.close();
       pakuvaraus?.close();
+      oidc?.server.close();
       await stopContainers(containers);
     }
   }
@@ -228,6 +239,7 @@ export async function setupWeb(ilmoUrl?: string) {
       availablePort(),
     ]);
     mark("seeded");
+    oidc = await startFakeOidc();
     const environment = {
       NODE_ENV: "production",
       SKIP_ENV_VALIDATION: "false",
@@ -239,6 +251,9 @@ export async function setupWeb(ilmoUrl?: string) {
       PAYLOAD_DEFAULT_USER_EMAIL: admin.email,
       PAYLOAD_DEFAULT_USER_PASSWORD: admin.password,
       PUBLIC_FRONTEND_URL: `http://127.0.0.1:${port}`,
+      GOOGLE_OAUTH_ISSUER: oidc.issuer,
+      GOOGLE_OAUTH_CLIENT_ID: oidc.clientId,
+      GOOGLE_OAUTH_CLIENT_SECRET: oidc.clientSecret,
       AZURE_STORAGE_CONNECTION_STRING: AZURITE_CONNECTION_STRING.replace(
         "http://azurite:10000",
         blobEndpoint,
