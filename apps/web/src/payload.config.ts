@@ -46,7 +46,7 @@ import { WeeklyNewsletters } from "./collections/weekly-newsletters/weekly-newsl
 import { Footer } from "./globals/footer";
 import { InfoScreen } from "./globals/info-screen";
 import { LandingPage } from "./globals/landing-page";
-import { MainNavigation } from "./globals/main-navigation";
+import { MainNavigation } from "./globals/main-navigation/main-navigation";
 import { revalidateGlobal } from "./hooks/revalidate-globals";
 import { isCloudStorageEnabled, isGoogleAuthEnabled } from "./util";
 
