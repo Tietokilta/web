@@ -197,8 +197,8 @@ export const Pages = {
     description: true,
   },
   admin: {
-    useAsTitle: "path",
-    defaultColumns: ["path", "title"],
+    useAsTitle: "title",
+    defaultColumns: ["title", "path"],
     listSearchableFields: ["path", "title"],
     preview: generatePreviewUrl<Page>((doc) => {
       return doc.path ?? "/";
