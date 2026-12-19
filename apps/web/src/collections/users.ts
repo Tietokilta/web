@@ -1,4 +1,5 @@
-import type { CollectionConfig } from "payload";
+import { AuthenticationError, type CollectionConfig, Forbidden } from "payload";
+import { signedIn } from "../access/signed-in";
 import { env } from "../env";
 import { googleOidcEndpoints } from "../lib/auth/google-oidc";
 import { isGoogleAuthEnabled } from "../util";
@@ -6,7 +7,6 @@ import { isGoogleAuthEnabled } from "../util";
 export const Users = {
   slug: "users",
   auth: {
-    useAPIKey: true,
     useSessions: true,
     loginWithUsername: false,
     cookies: {
@@ -20,6 +20,13 @@ export const Users = {
   admin: {
     useAsTitle: "email",
   },
+  access: {
+    read: signedIn,
+    create: () => false,
+    update: () => false,
+    delete: () => false,
+    unlock: () => false,
+  },
   endpoints: isGoogleAuthEnabled() ? googleOidcEndpoints() : [],
   fields: [
     {
@@ -30,13 +37,56 @@ export const Users = {
       access: { create: () => false, update: () => false },
       admin: { readOnly: true },
     },
+    {
+      name: "rekisteriIdentityKey",
+      type: "text",
+      unique: true,
+      saveToJWT: false,
+      access: { create: () => false, update: () => false },
+      admin: { readOnly: true },
+    },
+    {
+      name: "localLoginAllowed",
+      type: "checkbox",
+      defaultValue: false,
+      saveToJWT: false,
+      access: { create: () => false, update: () => false },
+      admin: { readOnly: true },
+    },
   ],
   hooks: {
     beforeChange: [
-      ({ data }) => {
+      async ({ data, operation, req }) => {
         // Sparse unique indexes only skip absent fields.
         if (!data.googleIdentityKey) delete data.googleIdentityKey;
+        if (!data.rekisteriIdentityKey) delete data.rekisteriIdentityKey;
+
+        // Payload logs in the first local user immediately after registration.
+        if (
+          operation === "create" &&
+          !data.googleIdentityKey &&
+          !data.rekisteriIdentityKey
+        ) {
+          const { totalDocs } = await req.payload.count({
+            collection: "users",
+            req,
+          });
+          if (totalDocs === 0) data.localLoginAllowed = true;
+        }
         return data;
+      },
+    ],
+    beforeLogin: [
+      ({ user, req }) => {
+        if (user.localLoginAllowed !== true)
+          throw new AuthenticationError(req.t);
+      },
+    ],
+    beforeOperation: [
+      ({ operation, req }) => {
+        if (operation === "forgotPassword" || operation === "resetPassword") {
+          throw new Forbidden(req.t);
+        }
       },
     ],
   },

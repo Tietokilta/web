@@ -5,6 +5,11 @@ export const admin = {
   password: "ci-e2e-admin-password",
 };
 
+export const unlinkedEditor = {
+  id: "67f000000000000000000001",
+  email: "local-editor@example.org",
+};
+
 export const test = base.extend({
   // Playwright requires fixture dependencies to be destructured.
   // oxlint-disable-next-line no-empty-pattern

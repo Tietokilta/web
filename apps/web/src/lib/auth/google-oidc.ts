@@ -37,6 +37,7 @@ export function googleOidcEndpoints() {
           data: {
             email: normalizedEmail,
             googleIdentityKey,
+            localLoginAllowed: false,
             password: randomBytes(32).toString("base64url"),
           },
         });
