@@ -2,6 +2,13 @@ import { createEnv } from "@t3-oss/env-nextjs";
 import { z } from "zod";
 
 const httpUrl = z.url({ protocol: /^https?$/ });
+const oidcIssuer = httpUrl.refine((value) => {
+  const url = new URL(value);
+  return (
+    url.protocol === "https:" ||
+    ["localhost", "127.0.0.1"].includes(url.hostname)
+  );
+}, "HTTP is only allowed for a loopback issuer");
 export const defaultGoogleIssuer = "https://accounts.google.com";
 
 export const env = createEnv({
@@ -35,15 +42,12 @@ export const env = createEnv({
     // Google OAuth (optional, disabled if not set)
     GOOGLE_OAUTH_CLIENT_ID: z.string().min(1).optional(),
     GOOGLE_OAUTH_CLIENT_SECRET: z.string().min(1).optional(),
-    GOOGLE_OAUTH_ISSUER: httpUrl
-      .refine((value) => {
-        const url = new URL(value);
-        return (
-          url.protocol === "https:" ||
-          ["localhost", "127.0.0.1"].includes(url.hostname)
-        );
-      }, "HTTP is only allowed for a loopback issuer")
-      .default(defaultGoogleIssuer),
+    GOOGLE_OAUTH_ISSUER: oidcIssuer.default(defaultGoogleIssuer),
+
+    // Rekisteri OIDC requires an explicit issuer in every environment.
+    REKISTERI_OIDC_ISSUER: oidcIssuer.optional(),
+    REKISTERI_OIDC_CLIENT_ID: z.string().min(1).optional(),
+    REKISTERI_OIDC_CLIENT_SECRET: z.string().min(1).optional(),
 
     // Mailgun (optional in dev)
     MAILGUN_SENDER: z.string().min(1).optional(),

@@ -19,6 +19,13 @@ export const isGoogleAuthEnabled = (): boolean => {
   );
 };
 
+export const isRekisteriAuthEnabled = (): boolean =>
+  Boolean(
+    env.REKISTERI_OIDC_ISSUER &&
+    env.REKISTERI_OIDC_CLIENT_ID &&
+    env.REKISTERI_OIDC_CLIENT_SECRET,
+  );
+
 export function getLocale(req: PayloadRequest): Locale | "all" {
   const res =
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- query may be undefined, payload types are scuffed
