@@ -7,11 +7,11 @@ function encode(value: unknown) {
   return Buffer.from(JSON.stringify(value)).toString("base64url");
 }
 
-export async function startFakeOidc() {
+export async function startFakeOidc(provider: "google" | "rekisteri") {
   const { privateKey, publicKey } = generateKeyPairSync("rsa", {
     modulusLength: 2048,
   });
-  const clientId = "e2e-google.apps.example.org";
+  const clientId = `e2e-${provider}.apps.example.org`;
   const clientSecret = `test_${randomUUID()}`;
   const codes = new Map<string, URLSearchParams>();
   const credentials = new Set([clientSecret]);
@@ -73,18 +73,25 @@ export async function startFakeOidc() {
     codes.delete(code);
     // Google advertises Basic, but rejects the encoded credentials sent by
     // oauth4webapi. Require the form fields used by Google's token exchange.
-    if (
-      req.headers.authorization ||
-      body.get("client_id") !== clientId ||
-      body.get("client_secret") !== clientSecret
-    ) {
+    const authorization = req.headers.authorization;
+    if (authorization) credentials.add(authorization);
+    const authenticated =
+      provider === "google"
+        ? !authorization &&
+          body.get("client_id") === clientId &&
+          body.get("client_secret") === clientSecret
+        : authorization?.startsWith("Basic ") &&
+          !body.has("client_secret") &&
+          decodeURIComponent(
+            Buffer.from(authorization.slice(6), "base64").toString(),
+          ) === `${clientId}:${clientSecret}`;
+    if (!authenticated || params?.get("client_id") !== clientId) {
       return json({ error: "invalid_client" }, 401);
     }
     const challenge = createHash("sha256")
       .update(body.get("code_verifier") ?? "")
       .digest("base64url");
     if (
-      !params ||
       body.get("grant_type") !== "authorization_code" ||
       body.get("redirect_uri") !== params.get("redirect_uri") ||
       params.get("code_challenge_method") !== "S256" ||
@@ -104,6 +111,9 @@ export async function startFakeOidc() {
       sub: params.get("sub") ?? randomUUID(),
       email: params.get("email") ?? `${randomUUID()}@example.org`,
       email_verified: mode !== "unverified",
+      verified_emails: params.has("verified_email")
+        ? params.getAll("verified_email")
+        : undefined,
       nonce: mode === "bad-nonce" ? "wrong" : params.get("nonce"),
     });
     const input = `${header}.${claims}`;

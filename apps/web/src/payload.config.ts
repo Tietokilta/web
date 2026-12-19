@@ -48,7 +48,11 @@ import { InfoScreen } from "./globals/info-screen";
 import { LandingPage } from "./globals/landing-page";
 import { MainNavigation } from "./globals/main-navigation";
 import { revalidateGlobal } from "./hooks/revalidate-globals";
-import { isCloudStorageEnabled, isGoogleAuthEnabled } from "./util";
+import {
+  isCloudStorageEnabled,
+  isGoogleAuthEnabled,
+  isRekisteriAuthEnabled,
+} from "./util";
 
 declare module "payload" {
   // eslint-disable-next-line @typescript-eslint/no-empty-object-type -- not applicable
@@ -71,13 +75,7 @@ export default buildConfig({
     user: Users.slug,
     autoLogin,
     components: {
-      beforeLogin: [
-        {
-          path: "/src/components/admin-sign-up-button",
-          exportName: "OAuthButton",
-          serverProps: { enabled: isGoogleAuthEnabled() },
-        },
-      ],
+      beforeLogin: ["/src/components/admin-sign-up-button#OAuthButton"],
       views: {
         // Payload's recovery form reports success even on a 403 response.
         forgot: {
@@ -88,7 +86,10 @@ export default buildConfig({
           path: "/actions",
         },
       },
-      actions: ["/src/views/actions-view#ActionsLink"],
+      actions: [
+        "/src/components/link-rekisteri-action#LinkRekisteriAction",
+        "/src/views/actions-view#ActionsLink",
+      ],
     },
     livePreview: {
       url: ({ data }) => {
@@ -268,6 +269,9 @@ export default buildConfig({
     }
     if (isGoogleAuthEnabled()) {
       payloadInstance.logger.info("Using Google OAuth2");
+    }
+    if (isRekisteriAuthEnabled()) {
+      payloadInstance.logger.info("Using Rekisteri OIDC");
     }
     if (env.PAYLOAD_DEFAULT_USER_EMAIL && env.PAYLOAD_DEFAULT_USER_PASSWORD) {
       const email = env.PAYLOAD_DEFAULT_USER_EMAIL;

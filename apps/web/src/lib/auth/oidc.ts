@@ -23,6 +23,7 @@ interface Transaction {
   nonce: string;
   codeVerifier: string;
   expiresAt: number;
+  linkUserId?: User["id"];
 }
 
 const lifetime = 300;
@@ -119,31 +120,41 @@ const verifiedIdentity = z.object({
   sub: z.string().min(1),
   email: z.email(),
   email_verified: z.literal(true),
+  verified_emails: z.array(z.email()).optional(),
 });
 
+export type Identity = z.infer<typeof verifiedIdentity>;
+
 interface Provider {
+  basePath?: string;
+  canLink?: (user: User) => boolean;
+  linkUser?: (
+    req: PayloadRequest,
+    userId: User["id"],
+    identity: Identity,
+  ) => Promise<void>;
   name: string;
   issuer: string;
   clientId: string;
   clientAuth: client.ClientAuth;
-  resolveUser: (
-    req: PayloadRequest,
-    claims: z.infer<typeof verifiedIdentity>,
-  ) => Promise<User>;
+  resolveUser: (req: PayloadRequest, claims: Identity) => Promise<User>;
 }
 
 export function oidcEndpoints({
   name,
+  basePath: path = `/oauth/${name}`,
+  canLink,
+  linkUser,
   issuer: issuerUrl,
   clientId,
   clientAuth,
   resolveUser,
 }: Provider): Endpoint[] {
-  const path = `/oauth/${name}`;
   const cookieName = `oidc-${name}`;
   // Build and codegen may load this config without environment defaults.
   const redirectUri = () =>
     `${new URL(env.PUBLIC_FRONTEND_URL).origin}/api/users${path}/callback`;
+  const linkFailure = "/admin?oidc_error=link_failed";
   const failure = "/admin/login?oidc_error=sign_in_failed";
 
   async function discover() {
@@ -173,7 +184,7 @@ export function oidcEndpoints({
   function redirect(
     req: PayloadRequest,
     location: string,
-    transaction = "",
+    transaction?: string,
     session?: string,
   ) {
     const secure = req.payload.collections.users.config.auth.cookies.secure;
@@ -181,18 +192,20 @@ export function oidcEndpoints({
       Location: location,
       "Cache-Control": "no-store",
     });
-    headers.append(
-      "Set-Cookie",
-      `${cookieName}=${transaction}; Path=/api/users${path}; HttpOnly; SameSite=Lax; Max-Age=${transaction ? lifetime : 0}${secure ? "; Secure" : ""}`,
-    );
+    if (transaction !== undefined)
+      headers.append(
+        "Set-Cookie",
+        `${cookieName}=${transaction}; Path=/api/users${path}; HttpOnly; SameSite=Lax; Max-Age=${transaction ? lifetime : 0}${secure ? "; Secure" : ""}`,
+      );
     if (session) headers.append("Set-Cookie", session);
     return new Response(null, { status: 302, headers });
   }
 
-  return [
-    {
+  function start(action: "authorize" | "link"): Endpoint {
+    const linking = action === "link";
+    return {
       method: "get",
-      path: `${path}/authorize`,
+      path: `${path}/${action}`,
       handler: async (req) => {
         if (
           req.headers.get("RSC") === "1" ||
@@ -201,6 +214,22 @@ export function oidcEndpoints({
           req.searchParams.has("_rsc")
         ) {
           return new Response(null, { status: 204 });
+        }
+        const canonical = new URL(env.PUBLIC_FRONTEND_URL);
+        if (req.headers.get("host")?.toLowerCase() !== canonical.host) {
+          return redirect(
+            req,
+            `${canonical.origin}/api/users${path}/${action}`,
+          );
+        }
+        if (linking) {
+          if (!req.user) return redirect(req, "/admin/login");
+          if (
+            req.headers.get("Sec-Fetch-Site") === "cross-site" ||
+            req.user.localLoginAllowed === true ||
+            !canLink?.(req.user)
+          )
+            return redirect(req, linkFailure);
         }
         try {
           const config = await configuration();
@@ -223,24 +252,40 @@ export function oidcEndpoints({
               state,
               nonce,
               codeVerifier,
+              linkUserId: linking ? req.user?.id : undefined,
               expiresAt: Date.now() + lifetime * 1000,
             }),
           );
         } catch {
           req.payload.logger.warn(`OIDC ${name} authorization failed`);
-          return redirect(req, failure);
+          return redirect(req, linking ? linkFailure : failure, "");
         }
       },
-    },
+    };
+  }
+
+  return [
+    start("authorize"),
+    ...(linkUser ? [start("link")] : []),
     {
       method: "get",
       path: `${path}/callback`,
       handler: async (req) => {
+        let errorRedirect = failure;
         let stage = "transaction cookie";
         try {
           const cookie = parseCookies(req.headers).get(cookieName);
           if (!cookie) throw new Error("Missing transaction cookie");
-          const { state, nonce, codeVerifier } = decrypt(name, cookie);
+          const { state, nonce, codeVerifier, linkUserId } = decrypt(
+            name,
+            cookie,
+          );
+          if (linkUserId !== undefined) {
+            errorRedirect = linkFailure;
+            stage = "link session";
+            if (req.user?.id !== linkUserId)
+              throw new Error("Link session changed");
+          }
           // The proxy's internal host must never become the redirect_uri.
           const currentUrl = new URL(redirectUri());
           currentUrl.search = req.searchParams.toString();
@@ -259,6 +304,12 @@ export function oidcEndpoints({
           );
           stage = "identity verification";
           const identity = verifiedIdentity.parse(tokens.claims());
+          if (linkUserId !== undefined) {
+            stage = "account linking";
+            if (!linkUser) throw new Error("Linking disabled");
+            await linkUser(req, linkUserId, identity);
+            return redirect(req, "/admin?rekisteri_linked=1", "");
+          }
           stage = "account lookup";
           const user = await resolveUser(req, identity);
           stage = "session creation";
@@ -275,7 +326,7 @@ export function oidcEndpoints({
           req.payload.logger.warn(
             `OIDC ${name} callback failed during ${stage}`,
           );
-          return redirect(req, failure);
+          return redirect(req, errorRedirect, "");
         }
       },
     },

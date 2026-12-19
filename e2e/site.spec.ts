@@ -1099,18 +1099,31 @@ test("admin explains why password recovery is unavailable", async ({
   ).toHaveAttribute("href", "/admin/login");
 });
 
-test("admin login offers Google sign-in and a generic error", async ({
+test("admin login offers both providers and Google editors can link Rekisteri", async ({
   page,
+  baseURL,
 }) => {
   await page.goto("/admin/login?oidc_error=sign_in_failed");
   const link = page.getByRole("link", { name: "Sign in with Google" });
   await expect(link).toHaveAttribute(
     "href",
-    "/api/users/oauth/google/authorize",
+    `${baseURL}/api/users/oauth/google/authorize`,
   );
   await expect(
-    page.getByText("Google sign-in failed. Please try again."),
+    page.getByText("Sign-in failed. Please try again."),
   ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Sign in with Rekisteri" }),
+  ).toHaveAttribute("href", `${baseURL}/api/users/oidc/rekisteri/authorize`);
   await link.click();
   await expect(page).toHaveURL(/\/admin$/);
+  const action = page.getByRole("link", { name: "Link Rekisteri" });
+  await expect(action).toHaveAttribute(
+    "href",
+    `${baseURL}/api/users/oidc/rekisteri/link`,
+  );
+  await action.click();
+  await expect(page).toHaveURL(/\/admin\?rekisteri_linked=1$/);
+  await expect(page.getByText("Rekisteri linked")).toBeVisible();
+  await expect(action).toHaveCount(0);
 });

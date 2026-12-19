@@ -67,6 +67,7 @@ export async function setupWeb(ilmoUrl?: string) {
   let ilmomasiina: Server | undefined;
   let pakuvaraus: Server | undefined;
   let oidc: Awaited<ReturnType<typeof startFakeOidc>> | undefined;
+  let rekisteri: Awaited<ReturnType<typeof startFakeOidc>> | undefined;
   let webLogs = "";
 
   async function cleanup() {
@@ -85,8 +86,11 @@ export async function setupWeb(ilmoUrl?: string) {
         recursive: true,
       });
       if (
-        oidc &&
-        [...oidc.credentials].some((value) => webLogs.includes(value))
+        [oidc, rekisteri].some(
+          (provider) =>
+            provider &&
+            [...provider.credentials].some((value) => webLogs.includes(value)),
+        )
       ) {
         throw new Error(
           "An OIDC credential appeared in the production server log",
@@ -100,6 +104,7 @@ export async function setupWeb(ilmoUrl?: string) {
       ilmomasiina?.close();
       pakuvaraus?.close();
       oidc?.server.close();
+      rekisteri?.server.close();
       await stopContainers(containers);
     }
   }
@@ -259,7 +264,8 @@ export async function setupWeb(ilmoUrl?: string) {
       availablePort(),
     ]);
     mark("seeded");
-    oidc = await startFakeOidc();
+    oidc = await startFakeOidc("google");
+    rekisteri = await startFakeOidc("rekisteri");
     const environment = {
       NODE_ENV: "production",
       SKIP_ENV_VALIDATION: "false",
@@ -274,6 +280,9 @@ export async function setupWeb(ilmoUrl?: string) {
       GOOGLE_OAUTH_ISSUER: oidc.issuer,
       GOOGLE_OAUTH_CLIENT_ID: oidc.clientId,
       GOOGLE_OAUTH_CLIENT_SECRET: oidc.clientSecret,
+      REKISTERI_OIDC_ISSUER: rekisteri.issuer,
+      REKISTERI_OIDC_CLIENT_ID: rekisteri.clientId,
+      REKISTERI_OIDC_CLIENT_SECRET: rekisteri.clientSecret,
       AZURE_STORAGE_CONNECTION_STRING: AZURITE_CONNECTION_STRING.replace(
         "http://azurite:10000",
         blobEndpoint,

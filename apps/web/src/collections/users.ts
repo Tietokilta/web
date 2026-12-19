@@ -2,7 +2,8 @@ import { AuthenticationError, type CollectionConfig, Forbidden } from "payload";
 import { signedIn } from "../access/signed-in";
 import { env } from "../env";
 import { googleOidcEndpoints } from "../lib/auth/google-oidc";
-import { isGoogleAuthEnabled } from "../util";
+import { rekisteriOidcEndpoints } from "../lib/auth/rekisteri-oidc";
+import { isGoogleAuthEnabled, isRekisteriAuthEnabled } from "../util";
 
 export const Users = {
   slug: "users",
@@ -27,7 +28,10 @@ export const Users = {
     delete: () => false,
     unlock: () => false,
   },
-  endpoints: isGoogleAuthEnabled() ? googleOidcEndpoints() : [],
+  endpoints: [
+    ...(isGoogleAuthEnabled() ? googleOidcEndpoints() : []),
+    ...(isRekisteriAuthEnabled() ? rekisteriOidcEndpoints() : []),
+  ],
   fields: [
     {
       name: "googleIdentityKey",
