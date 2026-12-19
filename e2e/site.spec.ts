@@ -351,6 +351,16 @@ test("large JPEG receipts stay upright and reach the invoice generator at the pr
       noise: { type: "gaussian", mean: 210, sigma: 20 },
     },
   })
+    // The top-left marker must move to the top right after rotation.
+    .composite([
+      {
+        input: {
+          create: { width: 200, height: 200, channels: 3, background: "black" },
+        },
+        left: 0,
+        top: 0,
+      },
+    ])
     .withMetadata({ orientation: 6 })
     .jpeg({ quality: 95 })
     .toBuffer();
@@ -383,11 +393,17 @@ test("large JPEG receipts stay upright and reach the invoice generator at the pr
           headers: { "content-type": request.headers()["content-type"]! },
         },
       ).formData();
-      expect(form.get("attachments")).toMatchObject({
+      const uploaded = form.get("attachments") as File;
+      expect(uploaded).toMatchObject({
         name: photo.name,
         type: photo.mimeType,
         size,
       });
+      const marker = await sharp(Buffer.from(await uploaded.arrayBuffer()))
+        .extract({ left: 2150, top: 50, width: 1, height: 1 })
+        .raw()
+        .toBuffer();
+      expect(marker[0]).toBeLessThan(20);
       const response = await route.fetch({ url });
       expect(response.status()).toBe(201);
       await route.fulfill({ response });
@@ -397,6 +413,31 @@ test("large JPEG receipts stay upright and reach the invoice generator at the pr
   } finally {
     await generator.stop();
   }
+});
+
+test("a PNG named like a JPEG is not re-encoded", async ({ page }) => {
+  await page.goto("/en/invoice-generator");
+  const attachments = page.locator('fieldset[name="attachments"]');
+  await attachments.getByText("Add").click();
+  const png = await sharp({
+    create: { width: 600, height: 600, channels: 4, background: "transparent" },
+  })
+    .png({ compressionLevel: 0 })
+    .toBuffer();
+  expect(png.length).toBeGreaterThan(1024 * 1024);
+  const picker = attachments.locator('input[type="file"]');
+  await picker.setInputFiles({
+    name: "receipt.jpg",
+    mimeType: "image/jpeg",
+    buffer: png,
+  });
+  await expect(attachments.locator("img")).toHaveJSProperty(
+    "naturalWidth",
+    600,
+  );
+  expect(
+    await picker.evaluate((input: HTMLInputElement) => input.files![0]!.size),
+  ).toBe(png.length);
 });
 
 test("a failed JPEG encode keeps the original receipt", async ({ page }) => {

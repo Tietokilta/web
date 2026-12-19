@@ -9,6 +9,11 @@ export async function compressReceipt(file: File, bitmap: ImageBitmap) {
   )
     return file;
 
+  // Browsers can infer the MIME type from a misleading filename.
+  const signature = new Uint8Array(await file.slice(0, 3).arrayBuffer());
+  if (signature[0] !== 0xff || signature[1] !== 0xd8 || signature[2] !== 0xff)
+    return file;
+
   const scale = Math.min(
     1,
     Math.sqrt(MAX_PIXELS / (bitmap.width * bitmap.height)),
