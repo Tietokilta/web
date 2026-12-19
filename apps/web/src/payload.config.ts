@@ -79,6 +79,10 @@ export default buildConfig({
         },
       ],
       views: {
+        // Payload's recovery form reports success even on a 403 response.
+        forgot: {
+          Component: "/src/views/password-recovery#PasswordRecovery",
+        },
         CustomActions: {
           Component: "/src/views/actions-view#ActionsView",
           path: "/actions",
@@ -290,6 +294,7 @@ export default buildConfig({
           data: {
             email,
             password,
+            localLoginAllowed: true,
           },
         });
       } else {
@@ -300,7 +305,7 @@ export default buildConfig({
         await payloadInstance.update({
           collection: "users",
           id: defaultUser.id,
-          data: { password },
+          data: { password, localLoginAllowed: true },
         });
       }
     }

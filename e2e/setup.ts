@@ -1,4 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
+import { createHash, createHmac, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import type { Server } from "node:http";
@@ -15,7 +16,7 @@ import {
   mongoContainer,
   seedDirectory,
 } from "./containers";
-import { admin } from "./fixtures";
+import { admin, unlinkedEditor } from "./fixtures";
 import { startFakeIlmomasiina } from "./ilmomasiina";
 import { startFakeOidc } from "./oidc";
 import { startFakePakuvaraus } from "./pakuvaraus";
@@ -176,6 +177,7 @@ export async function setupWeb(ilmoUrl?: string) {
 
     const blobEndpoint = `http://${azurite.getHost()}:${azurite.getMappedPort(10000)}`;
 
+    const payloadSecret = randomUUID();
     const seedMongo = async () => {
       const seedFiles = (await readdir(seedDirectory))
         .filter((filename) => filename.endsWith(".json"))
@@ -195,7 +197,17 @@ export async function setupWeb(ilmoUrl?: string) {
         expect(result.exitCode, result.stderr).toBe(0);
       });
 
-      const prefixResult = await mongo.exec([
+      // Match Payload's legacy API-key lookup so re-enabling it breaks the test.
+      process.env.E2E_API_KEY = randomUUID();
+      process.env.E2E_RESET_TOKEN = randomUUID();
+      const secret = createHash("sha256")
+        .update(payloadSecret)
+        .digest("hex")
+        .slice(0, 32);
+      const apiKeyIndex = createHmac("sha256", secret)
+        .update(process.env.E2E_API_KEY)
+        .digest("hex");
+      const result = await mongo.exec([
         "mongosh",
         "payload",
         "--quiet",
@@ -203,9 +215,17 @@ export async function setupWeb(ilmoUrl?: string) {
         [
           'db.media.updateMany({}, { $set: { prefix: "media" } });',
           'db.documents.updateMany({}, { $set: { prefix: "documents" } });',
+          `db.users.insertOne({
+            _id: ObjectId("${unlinkedEditor.id}"),
+            email: "${unlinkedEditor.email}",
+            enableAPIKey: true,
+            apiKeyIndex: "${apiKeyIndex}",
+            resetPasswordToken: "${process.env.E2E_RESET_TOKEN}",
+            resetPasswordExpiration: new Date(Date.now() + 3600000),
+          });`,
         ].join("\n"),
       ]);
-      expect(prefixResult.exitCode, prefixResult.stderr).toBe(0);
+      expect(result.exitCode, result.stderr).toBe(0);
     };
 
     const seedAzurite = async () => {
@@ -247,7 +267,7 @@ export async function setupWeb(ilmoUrl?: string) {
       GIT_COMMIT_SHA: process.env.GIT_COMMIT_SHA ?? "development",
       PORT: String(port),
       PAYLOAD_MONGO_CONNECTION_STRING: `mongodb://${mongo.getHost()}:${mongo.getMappedPort(27017)}/payload`,
-      PAYLOAD_SECRET: "ci-e2e-secret",
+      PAYLOAD_SECRET: payloadSecret,
       PAYLOAD_DEFAULT_USER_EMAIL: admin.email,
       PAYLOAD_DEFAULT_USER_PASSWORD: admin.password,
       PUBLIC_FRONTEND_URL: `http://127.0.0.1:${port}`,
@@ -325,6 +345,22 @@ export async function setupWeb(ilmoUrl?: string) {
     process.env.E2E_ADMIN_TOKEN = (
       (await login.json()) as { token: string }
     ).token;
+
+    // Give the unflagged account a known valid password without duplicating
+    // Payload's password hashing or enabling local login.
+    const seeded = await mongo.exec([
+      "mongosh",
+      "payload",
+      "--quiet",
+      "--eval",
+      `const { hash, salt } = db.users.findOne({ email: "${admin.email}" });
+       db.users.updateOne({ _id: ObjectId("${unlinkedEditor.id}") }, { $set: { hash, salt } });
+       // Mongoose builds indexes asynchronously after startup.
+       const ready = () => db.users.getIndexes().some(i => i.key.rekisteriIdentityKey && i.unique && i.sparse);
+       for (let i = 0; i < 100 && !ready(); i++) sleep(100);
+       assert(ready(), "Missing sparse unique Rekisteri index");`,
+    ]);
+    expect(seeded.exitCode, seeded.stderr).toBe(0);
 
     // Show only an embed from another origin on the info screen. Editing a global
     // expires every cached page, so do it before cache.spec.ts starts.

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { APIRequestContext } from "@playwright/test";
-import { expect, test } from "./fixtures";
+import { admin, expect, test, unlinkedEditor } from "./fixtures";
 
 const path = "/api/users/oauth/google";
 const noRedirect = { maxRedirects: 0 };
@@ -49,52 +49,126 @@ async function me(
   return (await response.json()).user;
 }
 
-test("links a verified email once, keeping the local user and API key", async ({
+test("links a verified email once without enabling local login", async ({
   request,
 }) => {
-  const email = "local-editor@example.org";
-  const apiKey = randomUUID();
-  const password = randomUUID();
-  const created = await request.post("/api/users", {
-    headers: { Authorization: `JWT ${process.env.E2E_ADMIN_TOKEN}` },
-    data: {
-      email,
-      password,
-      apiKey,
-      enableAPIKey: true,
-      googleIdentityKey: "ignored",
-    },
-  });
-  expect(created.ok()).toBe(true);
-  const { doc } = await created.json();
-  expect(doc.googleIdentityKey).toBeUndefined();
+  const { id, email } = unlinkedEditor;
   const first = await signIn(request, "editor", email.toUpperCase());
   expect(first.location).toBe("/admin");
   const googleIdentityKey = `${first.issuer}\0editor`;
-  expect(await me(request)).toMatchObject({ id: doc.id, googleIdentityKey });
-  await request.patch(`/api/users/${doc.id}`, {
-    data: { googleIdentityKey: "ignored" },
-  });
+  expect(await me(request)).toMatchObject({ id, googleIdentityKey });
   await request.post("/api/users/logout");
   expect((await signIn(request, "other", email)).location).toBe(failure);
   expect(await me(request)).toBeNull();
   expect(
     (await signIn(request, "editor", "changed@example.org")).location,
   ).toBe("/admin");
-  expect(await me(request)).toMatchObject({
-    id: doc.id,
-    googleIdentityKey,
-    email,
-  });
+  expect(await me(request)).toMatchObject({ id, googleIdentityKey, email });
   await request.post("/api/users/logout");
-  expect(
-    await me(request, { Authorization: `users API-Key ${apiKey}` }),
-  ).toMatchObject({ id: doc.id });
   const login = await request.post("/api/users/login", {
-    data: { email, password },
+    data: { email, password: admin.password },
   });
-  expect(login.ok()).toBe(true);
-  expect(await me(request)).toMatchObject({ id: doc.id });
+  expect(login.status()).toBe(401);
+  expect(await me(request)).toBeNull();
+});
+
+test("rejects legacy API keys and password recovery", async ({ request }) => {
+  expect(
+    await me(request, {
+      Authorization: `users API-Key ${process.env.E2E_API_KEY}`,
+    }),
+  ).toBeNull();
+  const forgot = await request.post("/api/users/forgot-password", {
+    data: { email: unlinkedEditor.email },
+  });
+  expect(forgot.status()).toBe(403);
+  const reset = await request.post("/api/users/reset-password", {
+    data: { token: process.env.E2E_RESET_TOKEN, password: randomUUID() },
+  });
+  expect(reset.status()).toBe(403);
+  expect(await me(request)).toBeNull();
+});
+
+for (const editor of ["admin", "google"]) {
+  test(`${editor} can read users but cannot manage them`, async ({
+    request,
+  }) => {
+    expect((await request.get("/api/users")).status()).toBe(403);
+    const headers =
+      editor === "admin"
+        ? { Authorization: `JWT ${process.env.E2E_ADMIN_TOKEN}` }
+        : undefined;
+    if (editor === "google") {
+      expect(
+        (await signIn(request, "reader", "reader@example.org")).location,
+      ).toBe("/admin");
+    }
+    const user = await me(request, headers);
+    expect(user.localLoginAllowed).toBe(editor === "admin");
+    const users = await request.get("/api/users", { headers });
+    expect(users.ok()).toBe(true);
+    expect((await users.json()).docs).toContainEqual(
+      expect.objectContaining(unlinkedEditor),
+    );
+
+    const create = await request.post("/api/users", {
+      headers,
+      data: { email: `${editor}-created@example.org`, password: randomUUID() },
+    });
+    expect(create.status()).toBe(403);
+    const update = await request.patch(`/api/users/${user.id}`, {
+      headers,
+      data: { localLoginAllowed: true, rekisteriIdentityKey: "ignored" },
+    });
+    expect(update.status()).toBe(403);
+    const unlock = await request.post("/api/users/unlock", {
+      headers,
+      data: { email: user.email },
+    });
+    expect(unlock.status()).toBe(403);
+    expect(
+      (await request.delete(`/api/users/${user.id}`, { headers })).status(),
+    ).toBe(403);
+  });
+}
+
+test("a Google editor can select another user as news author and edit the news", async ({
+  request,
+}) => {
+  expect((await signIn(request, "writer", "writer@example.org")).location).toBe(
+    "/admin",
+  );
+  const users = await request.get("/api/users", {
+    params: { "where[email][equals]": admin.email },
+  });
+  const {
+    docs: [author],
+  } = await users.json();
+  expect(author.email).toBe(admin.email);
+  const news = await request.get("/api/news?limit=1&depth=0&locale=fi");
+  const {
+    docs: [article],
+  } = await news.json();
+  const created = await request.post("/api/news?depth=0&locale=fi", {
+    data: {
+      title: "Google editor",
+      slug: "google-editor",
+      excerpt: "News",
+      author: author.id,
+      content: article.content,
+    },
+  });
+  expect(created.ok(), await created.text()).toBe(true);
+  const { doc } = await created.json();
+  expect(doc.author).toBe(author.id);
+  const edited = await request.patch(`/api/news/${doc.id}?depth=0&locale=fi`, {
+    data: { title: "Updated" },
+  });
+  expect(edited.ok()).toBe(true);
+  expect((await edited.json()).doc).toMatchObject({
+    title: "Updated",
+    author: author.id,
+  });
 });
 
 test("creates a Google editor with a revocable Payload session and draft preview", async ({
@@ -105,6 +179,7 @@ test("creates a Google editor with a revocable Payload session and draft preview
   const user = await me(request);
   expect(user).toMatchObject({
     email: "new@example.org",
+    localLoginAllowed: false,
     googleIdentityKey: `${issuer}\0new`,
   });
   const { cookies } = await request.storageState();
@@ -114,6 +189,8 @@ test("creates a Google editor with a revocable Payload session and draft preview
     .map((part) => Buffer.from(part, "base64url").toString());
   expect(JSON.parse(header).authVersion).toBe(1);
   expect(JSON.parse(claims).googleIdentityKey).toBeUndefined();
+  expect(JSON.parse(claims).rekisteriIdentityKey).toBeUndefined();
+  expect(JSON.parse(claims).localLoginAllowed).toBeUndefined();
   expect(user.sessions).toContainEqual(
     expect.objectContaining({ id: JSON.parse(claims).sid }),
   );
@@ -127,6 +204,10 @@ test("creates a Google editor with a revocable Payload session and draft preview
   expect(preview.headers()["set-cookie"]).toContain("__prerender_bypass=");
   expect((await request.post("/api/users/logout")).ok()).toBe(true);
   expect(await me(request, { Cookie: `payload-token=${token}` })).toBeNull();
+  const login = await request.post("/api/users/login", {
+    data: { email: user.email, password: admin.password },
+  });
+  expect(login.status()).toBe(401);
 });
 
 for (const mode of [

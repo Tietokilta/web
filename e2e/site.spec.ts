@@ -1086,6 +1086,19 @@ test("landing page images load through Payload and Next image optimization", asy
   expect(mediaResponse.headers()["content-type"]).toMatch(/^image\//);
 });
 
+test("admin explains why password recovery is unavailable", async ({
+  page,
+}) => {
+  await page.goto("/admin/forgot");
+  await expect(
+    page.getByRole("heading", { name: "Password recovery is disabled." }),
+  ).toBeVisible();
+  await expect(page.locator("form")).toHaveCount(0);
+  await expect(
+    page.getByRole("link", { name: "Back to login" }),
+  ).toHaveAttribute("href", "/admin/login");
+});
+
 test("admin login offers Google sign-in and a generic error", async ({
   page,
 }) => {
