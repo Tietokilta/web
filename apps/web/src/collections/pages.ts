@@ -1,131 +1,126 @@
-import { customAlphabet } from "nanoid";
+import { ValidationError } from "payload";
 import type {
   CollectionConfig,
   Field,
   FieldHook,
   FieldHookArgs,
   FilterOptions,
-  PayloadRequest,
-  Locale,
 } from "payload";
-import type { Page, Topic, Page as PageType } from "@payload-types";
+import { routing, type Locale } from "@i18n/routing";
+import type { Page } from "@payload-types";
 import { publishedAndVisibleOrSignedIn } from "../access/published-and-visible-or-signed-in";
 import { signedIn } from "../access/signed-in";
 import { env } from "../env";
 import { iconField } from "../fields/icon-field";
 import { revalidateCollection } from "../hooks/revalidate-collection";
-import { appendToStringOrLocalizedString, getLocale } from "../util";
+import { getLocale } from "../util";
 import { generatePreviewUrl } from "../util/preview";
 
-const nanoid = customAlphabet("abcdefghjklmnpqrstuvwxyz23456789", 6);
+type Paths = Partial<Record<Locale, Page["path"]>>;
 
-type Localized<TField> = Record<Locale["code"], TField>;
+function slugError(message: string) {
+  return new ValidationError({
+    collection: "pages",
+    errors: [{ path: "slug", message }],
+  });
+}
 
-const getFormattedPath = async (
-  data: Partial<Page> | undefined,
-  req: PayloadRequest,
-): Promise<Page["path"] | Localized<Page["path"]>> => {
-  if (!data?.slug || !req.payload.config.localization) {
-    req.payload.logger.warn(
-      { data },
-      "Could not format page path: missing slug or localization config",
-    );
+const formatPath: FieldHook<Page, Page["path"] | Paths> = async ({
+  data,
+  originalDoc,
+  req,
+  siblingDocWithLocales,
+}) => {
+  if (!data?.slug) {
+    // An incomplete draft must not claim a path supplied by the client.
+    if (data) delete data.path;
     return undefined;
   }
 
-  const availableLocales = req.payload.config.localization.localeCodes;
-  const reqLocale = getLocale(req);
-  const requestedAllLocales = reqLocale === "all";
+  const locale = getLocale(req);
+  const topic = data.topic
+    ? await req.payload.findByID({
+        collection: "topics",
+        id: data.topic.value as string,
+        locale,
+        depth: 0,
+      })
+    : null;
+  // Payload types localized fields as strings even for locale=all.
+  const slugs =
+    locale === "all"
+      ? (data.slug as unknown as Paths)
+      : { [locale]: data.slug };
+  const topics =
+    locale === "all"
+      ? (topic?.slug as unknown as Paths | undefined)
+      : { [locale]: topic?.slug };
+  const paths: Paths = {};
+  const draft = data._status === "draft";
 
-  if (!data.topic) {
-    if (!requestedAllLocales) {
-      return `/${reqLocale}/${data.slug}`;
+  for (const language of routing.locales) {
+    // Publishing also promotes the other language's draft. Check its stored
+    // path without rewriting it when only one translation is being edited.
+    let path: Page["path"];
+    if (language in slugs) {
+      const slug = slugs[language];
+      if (!slug) continue;
+      const topicSlug = topics?.[language];
+      path = topicSlug
+        ? `/${language}/${topicSlug}/${slug}`
+        : `/${language}/${slug}`;
+      paths[language] = path;
+    } else {
+      if (draft) continue;
+      path = (siblingDocWithLocales?.path as Paths | undefined)?.[language];
+      if (!path) {
+        if ((siblingDocWithLocales?.slug as Paths | undefined)?.[language]) {
+          throw slugError(
+            `Check the ${language.toUpperCase()} slug before publishing. It has no available URL.`,
+          );
+        }
+        continue;
+      }
     }
 
-    const slug = data.slug as unknown as Localized<Page["slug"]>;
-    const localizedPaths = availableLocales.reduce<Localized<Page["path"]>>(
-      (allPaths, locale) => ({
-        ...allPaths,
-        [locale]: `/${locale}/${slug[locale]}`,
-      }),
-      {},
-    );
-
-    return localizedPaths;
-  }
-
-  const topic = await req.payload.findByID({
-    collection: "topics",
-    id: data.topic.value as string,
-    locale: req.locale,
-  });
-
-  if (!requestedAllLocales) {
-    return `/${reqLocale}/${topic.slug}/${data.slug}`;
-  }
-
-  const topicSlug = topic.slug as unknown as Localized<Topic["slug"]>;
-  const pageSlug = data.slug as unknown as Localized<Page["slug"]>;
-  const localizedPaths = availableLocales.reduce<Localized<Page["path"]>>(
-    (allPaths, locale) => ({
-      ...allPaths,
-      [locale]: `/${locale}/${topicSlug[locale]}/${pageSlug[locale]}`,
-    }),
-    {},
-  );
-
-  return localizedPaths;
-};
-
-const formatPath: FieldHook<
-  Page,
-  Page["path"] | Localized<Page["path"]>
-> = async ({ originalDoc, data, req }) => {
-  const reqLocale = getLocale(req);
-  if (!reqLocale) {
-    req.payload.logger.warn(
-      { data },
-      "Could not format page path: missing locale",
-    );
-    return data?.path;
-  }
-  const formattedPath = await getFormattedPath(data, req);
-
-  if (!formattedPath || !Object.values(formattedPath).every(Boolean)) {
-    return data?.path;
-  }
-
-  const existingPages = (
-    await req.payload.find({
+    const alternatives = draft ? [] : [2, 3, 4, 5].map((n) => `${path}-${n}`);
+    const { docs } = await req.payload.find({
       collection: "pages",
-      limit: 5,
+      locale: language,
+      fallbackLocale: false,
+      depth: 0,
+      select: { path: true },
       pagination: false,
-      where:
-        typeof formattedPath === "string"
-          ? {
-              [`path.${reqLocale}`]: { equals: formattedPath },
-            }
-          : {
-              or: Object.entries(formattedPath).map(([locale, path]) => ({
-                [`path.${locale}`]: { equals: path },
-              })),
-            },
-      locale: req.locale,
-    })
-  ).docs;
-  const existsPageWithSamePath = existingPages.some(
-    (page) => page.id !== originalDoc?.id,
-  );
+      where: {
+        ...(originalDoc?.id && { id: { not_equals: originalDoc.id } }),
+        [`path.${language}`]: { in: [path, ...alternatives] },
+      },
+    });
+    const conflict = docs.find((page) => page.path === path);
+    if (!conflict) continue;
 
-  if (existsPageWithSamePath) {
-    const randomSlug = nanoid();
-    return appendToStringOrLocalizedString(formattedPath, `-${randomSlug}`);
+    if (draft) {
+      // New drafts are inserted into pages under the same sparse unique
+      // indexes as published pages. Preserve the slug without claiming a URL.
+      delete paths[language];
+      delete data.path;
+      continue;
+    }
+
+    const available = alternatives.find(
+      (candidate) => !docs.some((page) => page.path === candidate),
+    );
+    const suggestion = available ? ` Try “${available.split("/").pop()}”.` : "";
+    const edit = `/admin/collections/pages/${conflict.id}?locale=${language}`;
+    throw slugError(
+      `${path} is already in use. Choose a different ${language.toUpperCase()} slug.${suggestion} ${edit}`,
+    );
   }
 
-  return formattedPath;
+  return locale === "all" ? paths : paths[locale];
 };
 
-const filterCyclicPages: FilterOptions<PageType> = ({ data }) => ({
+const filterCyclicPages: FilterOptions<Page> = ({ data }) => ({
   id: {
     not_equals: data.id,
   },
@@ -202,8 +197,8 @@ export const Pages = {
     description: true,
   },
   admin: {
-    useAsTitle: "path",
-    defaultColumns: ["path", "title"],
+    useAsTitle: "title",
+    defaultColumns: ["title", "path"],
     listSearchableFields: ["path", "title"],
     preview: generatePreviewUrl<Page>((doc) => {
       return doc.path ?? "/";
@@ -326,6 +321,7 @@ export const Pages = {
       required: true,
       localized: true,
       admin: {
+        components: { Error: "/src/fields/page-slug-error#PageSlugError" },
         position: "sidebar",
       },
       hooks: {

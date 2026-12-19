@@ -28,6 +28,84 @@ test("the admin can find a seeded page by ID and topic in drafts", async ({
   expect((await drafts.json()).docs).toMatchObject([{ id: page.id }]);
 });
 
+test("a conflicting draft keeps its slug and needs a free URL to publish", async ({
+  request,
+}) => {
+  const headers = { Authorization: `JWT ${process.env.E2E_ADMIN_TOKEN}` };
+  const existing = await request.get("/api/pages", {
+    params: { depth: 0, "where[path][equals]": "/fi/kilta/saannot" },
+  });
+  expect(existing.ok()).toBe(true);
+  const {
+    docs: [rules],
+  } = await existing.json();
+  expect(rules?.topic?.value).toBeTruthy();
+  const draft = await request.post("/api/pages?locale=fi&draft=true", {
+    headers,
+    data: {
+      title: "Test rules",
+      description: "Test page",
+      type: "events-list",
+      topic: rules.topic,
+      slug: rules.slug,
+    },
+  });
+  expect(draft.ok(), await draft.text()).toBe(true);
+  const { doc } = await draft.json();
+  expect(doc.slug).toBe("saannot");
+  expect(doc.path).toBeFalsy();
+
+  const url = `/api/pages/${doc.id}?locale=fi`;
+  const autosave = await request.patch(`${url}&draft=true&autosave=true`, {
+    headers,
+    data: { description: "Edited draft" },
+  });
+  expect(autosave.ok(), await autosave.text()).toBe(true);
+  expect((await autosave.json()).doc.path).toBeFalsy();
+
+  const conflict = await request.patch(url, {
+    headers,
+    data: { _status: "published" },
+  });
+  expect(conflict.status(), await conflict.text()).toBe(400);
+  const [error] = (await conflict.json()).errors[0].data.errors;
+  expect(error.path).toBe("slug");
+  expect(error.message).toContain("/fi/kilta/saannot");
+  expect(error.message).toContain(
+    `/admin/collections/pages/${rules.id}?locale=fi`,
+  );
+  expect(error.message).toContain("saannot-2");
+
+  for (const edit of [
+    { slug: "saannot-2" },
+    { description: "New description" },
+  ]) {
+    const published = await request.patch(url, {
+      headers,
+      data: { ...edit, _status: "published" },
+    });
+    expect(published.ok(), await published.text()).toBe(true);
+    expect((await published.json()).doc.path).toBe("/fi/kilta/saannot-2");
+  }
+
+  // Publishing in Finnish also publishes pending English edits.
+  const english = await request.patch(
+    `/api/pages/${doc.id}?locale=en&draft=true`,
+    {
+      headers,
+      data: { title: "Rules", slug: "rules", description: "English rules" },
+    },
+  );
+  expect(english.ok(), await english.text()).toBe(true);
+  const publishBoth = await request.patch(url, {
+    headers,
+    data: { _status: "published" },
+  });
+  expect(publishBoth.status(), await publishBoth.text()).toBe(400);
+  const live = await request.get(url);
+  expect((await live.json()).path).toBe("/fi/kilta/saannot-2");
+});
+
 for (const url of [
   "/fi/kilta/saannot",
   "/en/guild/rules",
