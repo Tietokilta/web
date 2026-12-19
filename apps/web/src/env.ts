@@ -2,6 +2,7 @@ import { createEnv } from "@t3-oss/env-nextjs";
 import { z } from "zod";
 
 const httpUrl = z.url({ protocol: /^https?$/ });
+export const defaultGoogleIssuer = "https://accounts.google.com";
 
 export const env = createEnv({
   server: {
@@ -34,6 +35,15 @@ export const env = createEnv({
     // Google OAuth (optional, disabled if not set)
     GOOGLE_OAUTH_CLIENT_ID: z.string().min(1).optional(),
     GOOGLE_OAUTH_CLIENT_SECRET: z.string().min(1).optional(),
+    GOOGLE_OAUTH_ISSUER: httpUrl
+      .refine((value) => {
+        const url = new URL(value);
+        return (
+          url.protocol === "https:" ||
+          ["localhost", "127.0.0.1"].includes(url.hostname)
+        );
+      }, "HTTP is only allowed for a loopback issuer")
+      .default(defaultGoogleIssuer),
 
     // Mailgun (optional in dev)
     MAILGUN_SENDER: z.string().min(1).optional(),

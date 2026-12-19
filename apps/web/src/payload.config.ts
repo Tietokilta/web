@@ -11,7 +11,6 @@ import {
 } from "@payloadcms/richtext-lexical";
 import { azureStorage } from "@payloadcms/storage-azure";
 import { buildConfig } from "payload";
-import { OAuth2Plugin, defaultGetToken } from "payload-oauth2";
 import sharp from "sharp";
 import type { Config } from "@payload-types";
 import { Collapsible } from "./blocks/collapsible";
@@ -193,62 +192,6 @@ export default buildConfig({
     ],
   }),
   plugins: [
-    OAuth2Plugin({
-      enabled: isGoogleAuthEnabled(),
-      strategyName: "google",
-      useEmailAsIdentity: true,
-      serverURL: env.PUBLIC_FRONTEND_URL,
-      clientId: env.GOOGLE_OAUTH_CLIENT_ID ?? "",
-      clientSecret: env.GOOGLE_OAUTH_CLIENT_SECRET ?? "",
-      authorizePath: "/oauth/google/authorize",
-      callbackPath: "/oauth/google/callback",
-      authCollection: Users.slug,
-      tokenEndpoint: "https://oauth2.googleapis.com/token",
-      providerAuthorizationUrl: "https://accounts.google.com/o/oauth2/v2/auth",
-      scopes: [
-        "https://www.googleapis.com/auth/userinfo.email",
-        "https://www.googleapis.com/auth/userinfo.profile",
-        "openid",
-      ],
-      getUserInfo: async (accessToken, _req) => {
-        const response = await fetch(
-          "https://www.googleapis.com/oauth2/v3/userinfo",
-          { headers: { Authorization: `Bearer ${accessToken}` } },
-        );
-        const user = await response.json();
-        return { email: user.email, sub: user.sub };
-      },
-      getToken: async (code, req) => {
-        const redirectUri = `${env.PUBLIC_FRONTEND_URL}/api/users/oauth/google/callback`;
-        const token = await defaultGetToken(
-          "https://oauth2.googleapis.com/token",
-          env.GOOGLE_OAUTH_CLIENT_ID ?? "",
-          env.GOOGLE_OAUTH_CLIENT_SECRET ?? "",
-          redirectUri,
-          code,
-        );
-        ////////////////////////////////////////////////////////////////////////////
-        // Consider this section afterToken hook
-        ////////////////////////////////////////////////////////////////////////////
-        req.payload.logger.info(`Received token: ${token} 👀`);
-        if (req.user) {
-          void req.payload.update({
-            collection: "users",
-            id: req.user.id,
-            data: {},
-          });
-        }
-
-        return token;
-      },
-      successRedirect: () => {
-        return "/admin";
-      },
-      failureRedirect: (req, err) => {
-        req.payload.logger.error(err);
-        return "/admin/login";
-      },
-    }),
     azureStorage({
       enabled: isCloudStorageEnabled(),
       connectionString: env.AZURE_STORAGE_CONNECTION_STRING ?? "",

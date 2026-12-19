@@ -30,6 +30,7 @@ export default defineConfig({
         "invoice.spec.ts",
         "signup-form.spec.ts",
         "payload.spec.ts",
+        "oidc.spec.ts",
       ],
     },
   ],
