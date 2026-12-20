@@ -1,27 +1,24 @@
-import type { FilterOptions, GlobalConfig } from "payload/";
+import type { FilterOptions, GlobalConfig, RelationshipField } from "payload";
 import type {
   MainNavigationItem,
   MainNavigationTopicConfig,
-  MainNavigation as MainNavigationType,
   Media,
 } from "@payload-types";
-import { iconField } from "../fields/icon-field";
+import { iconField } from "../../fields/icon-field";
+import { menuPages } from "./menu-pages";
 
-const filterPagesOfTopic: FilterOptions<MainNavigationType> = ({
-  data,
-  siblingData,
-}) => ({
-  "topic.value": {
-    equals:
-      data.items.find((item) =>
-        item.topicConfig?.categories?.some?.((category) =>
-          category.pages?.some?.(
-            (page) => page.id === (siblingData as { id: string }).id,
-          ),
-        ),
-      )?.topicConfig?.topic ?? null,
+const menuPage: RelationshipField = {
+  name: "page",
+  type: "relationship",
+  relationTo: "pages",
+  required: true,
+  filterOptions: menuPages,
+  admin: {
+    components: {
+      Field: "/src/globals/main-navigation/navigation-fields#PageDestination",
+    },
   },
-});
+};
 
 const filterLogos: FilterOptions<Media> = () => ({
   and: [
@@ -51,6 +48,16 @@ export const MainNavigation: GlobalConfig = {
       type: "array",
       required: true,
       interfaceName: "MainNavigationItem",
+      admin: {
+        initCollapsed: true,
+        description:
+          "Link a page from any topic without changing its URL. Both languages share this menu, so pages need a published Finnish version.",
+        components: {
+          Field: "/src/globals/main-navigation/navigation-fields#MenuItems",
+          RowLabel:
+            "/src/globals/main-navigation/navigation-fields#DestinationLabel",
+        },
+      },
       fields: [
         {
           name: "type",
@@ -78,14 +85,7 @@ export const MainNavigation: GlobalConfig = {
             condition: (_, item: MainNavigationItem[number]) =>
               item.type === "page",
           },
-          fields: [
-            {
-              name: "page",
-              type: "relationship",
-              relationTo: "pages",
-              required: true,
-            },
-          ],
+          fields: [{ ...menuPage }],
         },
         {
           name: "topicConfig",
@@ -109,6 +109,11 @@ export const MainNavigation: GlobalConfig = {
               required: true,
               minRows: 1,
               admin: {
+                initCollapsed: true,
+                components: {
+                  RowLabel:
+                    "/src/globals/main-navigation/navigation-fields#CategoryLabel",
+                },
                 condition: (
                   _,
                   siblingData: Partial<MainNavigationTopicConfig>,
@@ -124,19 +129,25 @@ export const MainNavigation: GlobalConfig = {
                 {
                   name: "pages",
                   type: "array",
-                  fields: [
-                    {
-                      name: "page",
-                      type: "relationship",
-                      relationTo: "pages",
-                      required: true,
-                      filterOptions: filterPagesOfTopic,
+                  admin: {
+                    initCollapsed: true,
+                    components: {
+                      RowLabel:
+                        "/src/globals/main-navigation/navigation-fields#DestinationLabel",
                     },
-                  ],
+                  },
+                  fields: [{ ...menuPage }],
                 },
                 {
                   name: "externalLinks",
                   type: "array",
+                  admin: {
+                    initCollapsed: true,
+                    components: {
+                      RowLabel:
+                        "/src/globals/main-navigation/navigation-fields#ExternalLabel",
+                    },
+                  },
                   fields: [
                     {
                       name: "title",
