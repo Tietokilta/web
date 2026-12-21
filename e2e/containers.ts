@@ -5,7 +5,7 @@ import { GenericContainer, Wait } from "testcontainers";
 // and docker-compose.azure.yml
 // renovate: datasource=docker
 const MONGO_IMAGE =
-  "mongo:7@sha256:41e8195b2791692695e1dc9bd21cd51d0a3af05fff8ace9304a5c1acf94f1ae1";
+  "mongo:7@sha256:2e7d41a1f44c2298ee549ab9be485f1e09fc80864b39d55b2a738d7bd8651208";
 // renovate: datasource=docker
 const AZURITE_IMAGE =
   "mcr.microsoft.com/azure-storage/azurite:3.35.0@sha256:647c63a91102a9d8e8000aab803436e1fc85fbb285e7ce830a82ee5d6661cf37";
