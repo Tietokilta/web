@@ -1,5 +1,6 @@
 import type { APIRequestContext, Page } from "@playwright/test";
 import sharp from "sharp";
+import { invoiceContainer } from "./containers";
 import { test, expect } from "./fixtures";
 
 test.afterEach(async ({ page }) => {
@@ -335,6 +336,133 @@ test("invalid receipts block invoice submission", async ({ page }) => {
   await submit.click();
   await expect(page.getByText(/The invoice is too large/)).toBeVisible();
   expect(attempts).toBe(0);
+});
+
+test("large JPEG receipts stay upright and reach the invoice generator at the preview size", async ({
+  page,
+}) => {
+  // A phone photo stored sideways with EXIF orientation 6.
+  const buffer = await sharp({
+    create: {
+      width: 4000,
+      height: 3000,
+      channels: 3,
+      background: "white",
+      noise: { type: "gaussian", mean: 210, sigma: 20 },
+    },
+  })
+    // The top-left marker must move to the top right after rotation.
+    .composite([
+      {
+        input: {
+          create: { width: 200, height: 200, channels: 3, background: "black" },
+        },
+        left: 0,
+        top: 0,
+      },
+    ])
+    .withMetadata({ orientation: 6 })
+    .jpeg({ quality: 95 })
+    .toBuffer();
+  const photo = { name: "receipt.jpeg", mimeType: "image/jpeg", buffer };
+  await page.goto("/en/invoice-generator");
+  const field = await fillInvoice(page);
+  await field("rows.unit_price").fill("12.34");
+  const attachments = page.locator('fieldset[name="attachments"]');
+  await attachments.getByText("Add").click();
+  await field("attachment_descriptions").fill("Receipt");
+  const picker = attachments.locator('input[type="file"]');
+  await picker.setInputFiles(photo);
+  const preview = attachments.locator("img");
+  await expect(preview).toHaveJSProperty("naturalWidth", 2250);
+  await expect(preview).toHaveJSProperty("naturalHeight", 3000);
+  const size = await picker.evaluate(
+    (input: HTMLInputElement) => input.files![0]!.size,
+  );
+  expect(size).toBeLessThan(buffer.length / 2);
+  await expect(attachments.getByText("receipt.jpeg")).toBeVisible();
+
+  const generator = await invoiceContainer().start();
+  try {
+    const url = `http://${generator.getHost()}:${generator.getMappedPort(3000)}/invoices`;
+    await page.route("**/invoices", async (route) => {
+      const request = route.request();
+      const form = await new Response(
+        new Uint8Array(request.postDataBuffer()!),
+        {
+          headers: { "content-type": request.headers()["content-type"]! },
+        },
+      ).formData();
+      const uploaded = form.get("attachments") as File;
+      expect(uploaded).toMatchObject({
+        name: photo.name,
+        type: photo.mimeType,
+        size,
+      });
+      const marker = await sharp(Buffer.from(await uploaded.arrayBuffer()))
+        .extract({ left: 2150, top: 50, width: 1, height: 1 })
+        .raw()
+        .toBuffer();
+      expect(marker[0]).toBeLessThan(20);
+      const response = await route.fetch({ url });
+      expect(response.status()).toBe(201);
+      await route.fulfill({ response });
+    });
+    await page.getByRole("button", { name: "Submit", exact: true }).click();
+    await expect(page.getByText("Sent invoice")).toBeVisible();
+  } finally {
+    await generator.stop();
+  }
+});
+
+test("a PNG named like a JPEG is not re-encoded", async ({ page }) => {
+  await page.goto("/en/invoice-generator");
+  const attachments = page.locator('fieldset[name="attachments"]');
+  await attachments.getByText("Add").click();
+  const png = await sharp({
+    create: { width: 600, height: 600, channels: 4, background: "transparent" },
+  })
+    .png({ compressionLevel: 0 })
+    .toBuffer();
+  expect(png.length).toBeGreaterThan(1024 * 1024);
+  const picker = attachments.locator('input[type="file"]');
+  await picker.setInputFiles({
+    name: "receipt.jpg",
+    mimeType: "image/jpeg",
+    buffer: png,
+  });
+  await expect(attachments.locator("img")).toHaveJSProperty(
+    "naturalWidth",
+    600,
+  );
+  expect(
+    await picker.evaluate((input: HTMLInputElement) => input.files![0]!.size),
+  ).toBe(png.length);
+});
+
+test("a failed JPEG encode keeps the original receipt", async ({ page }) => {
+  await page.goto("/en/invoice-generator");
+  await page.evaluate(() => {
+    HTMLCanvasElement.prototype.toBlob = (callback) => callback(null);
+  });
+  const attachments = page.locator('fieldset[name="attachments"]');
+  await attachments.getByText("Add").click();
+  const jpeg = await sharp({
+    create: { width: 40, height: 80, channels: 3, background: "white" },
+  })
+    .jpeg()
+    .toBuffer();
+  const buffer = Buffer.concat([jpeg, Buffer.alloc(1024 * 1024)]);
+  const picker = attachments.locator('input[type="file"]');
+  await picker.setInputFiles({
+    name: "receipt.jpg",
+    mimeType: "image/jpeg",
+    buffer,
+  });
+  await expect(attachments.locator("img")).toHaveJSProperty("naturalWidth", 40);
+  expect(
+    await picker.evaluate((input: HTMLInputElement) => input.files![0]!.size),
+  ).toBe(buffer.length);
 });
 
 test("receipt previews follow the selected file and row", async ({ page }) => {
