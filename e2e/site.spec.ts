@@ -340,8 +340,12 @@ test("invalid receipts block invoice submission", async ({ page }) => {
 test("receipt previews follow the selected file and row", async ({ page }) => {
   await page.goto("/en/invoice-generator");
   const attachments = page.locator('fieldset[name="attachments"]');
-  await attachments.getByText("Add").click();
   const picker = attachments.locator('input[type="file"]');
+  // A click before hydration is lost, so repeat it until the row appears
+  await expect(async () => {
+    if (!(await picker.count())) await attachments.getByText("Add").click();
+    await expect(picker).toBeAttached({ timeout: 1000 });
+  }).toPass();
   const preview = attachments.locator("img");
   const fileIcon = attachments.locator("svg");
   for (const width of [40, 80]) {
