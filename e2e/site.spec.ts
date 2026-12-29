@@ -415,17 +415,26 @@ test("large JPEG receipts stay upright and reach the invoice generator at the pr
   }
 });
 
+async function addFirstReceipt(page: Page) {
+  const attachments = page.locator('fieldset[name="attachments"]');
+  const picker = attachments.locator('input[type="file"]');
+  // A click before hydration is lost, so repeat it until the row appears
+  await expect(async () => {
+    if (!(await picker.count())) await attachments.getByText("Add").click();
+    await expect(picker).toBeAttached({ timeout: 1000 });
+  }).toPass();
+  return { attachments, picker };
+}
+
 test("a PNG named like a JPEG is not re-encoded", async ({ page }) => {
   await page.goto("/en/invoice-generator");
-  const attachments = page.locator('fieldset[name="attachments"]');
-  await attachments.getByText("Add").click();
+  const { attachments, picker } = await addFirstReceipt(page);
   const png = await sharp({
     create: { width: 600, height: 600, channels: 4, background: "transparent" },
   })
     .png({ compressionLevel: 0 })
     .toBuffer();
   expect(png.length).toBeGreaterThan(1024 * 1024);
-  const picker = attachments.locator('input[type="file"]');
   await picker.setInputFiles({
     name: "receipt.jpg",
     mimeType: "image/jpeg",
@@ -445,15 +454,13 @@ test("a failed JPEG encode keeps the original receipt", async ({ page }) => {
   await page.evaluate(() => {
     HTMLCanvasElement.prototype.toBlob = (callback) => callback(null);
   });
-  const attachments = page.locator('fieldset[name="attachments"]');
-  await attachments.getByText("Add").click();
+  const { attachments, picker } = await addFirstReceipt(page);
   const jpeg = await sharp({
     create: { width: 40, height: 80, channels: 3, background: "white" },
   })
     .jpeg()
     .toBuffer();
   const buffer = Buffer.concat([jpeg, Buffer.alloc(1024 * 1024)]);
-  const picker = attachments.locator('input[type="file"]');
   await picker.setInputFiles({
     name: "receipt.jpg",
     mimeType: "image/jpeg",
@@ -467,13 +474,7 @@ test("a failed JPEG encode keeps the original receipt", async ({ page }) => {
 
 test("receipt previews follow the selected file and row", async ({ page }) => {
   await page.goto("/en/invoice-generator");
-  const attachments = page.locator('fieldset[name="attachments"]');
-  const picker = attachments.locator('input[type="file"]');
-  // A click before hydration is lost, so repeat it until the row appears
-  await expect(async () => {
-    if (!(await picker.count())) await attachments.getByText("Add").click();
-    await expect(picker).toBeAttached({ timeout: 1000 });
-  }).toPass();
+  const { attachments, picker } = await addFirstReceipt(page);
   const preview = attachments.locator("img");
   const fileIcon = attachments.locator("svg");
   for (const width of [40, 80]) {
