@@ -58,40 +58,42 @@ function NavigationLink({
       </CollapsibleTrigger>
       <CollapsibleContent className="space-y-3 p-3 text-base">
         {pageOrTopic.topicConfig?.categories?.map((linkCategorySublist) => (
-          <ul key={linkCategorySublist.title}>
-            <li className="pt-4 pb-2 text-xl">{linkCategorySublist.title}</li>
-            {linkCategorySublist.pages?.map(({ page }) => (
-              <li key={(page as Page).id}>
-                <Button
-                  asChild
-                  className="mr-2 mb-2 w-full border-b-0 px-0 pb-0"
-                  variant="link"
-                >
-                  <Link href={(page as Page).path ?? "#broken"}>
-                    {(page as Page).title}
-                  </Link>
-                </Button>
-              </li>
-            ))}
-            {linkCategorySublist.externalLinks?.map((externalLink) => (
-              <li key={externalLink.title}>
-                <Button
-                  asChild
-                  className="my-3 flex w-full items-center justify-start gap-2"
-                  variant="outlineLink"
-                >
-                  <Link
-                    href={localizeHref(externalLink.href, locale)}
-                    target="_blank"
+          <div key={linkCategorySublist.title}>
+            <h2 className="pt-4 pb-2 text-xl">{linkCategorySublist.title}</h2>
+            <ul>
+              {linkCategorySublist.pages?.map(({ page }) => (
+                <li key={(page as Page).id}>
+                  <Button
+                    asChild
+                    className="mr-2 mb-2 w-full border-b-0 px-0 pb-0"
+                    variant="link"
                   >
-                    <RenderIcon className="size-6" name={externalLink.icon} />
-                    <span>{externalLink.title}</span>
-                    <ExternalLinkIcon className="size-4" />
-                  </Link>
-                </Button>
-              </li>
-            ))}
-          </ul>
+                    <Link href={(page as Page).path ?? "#broken"}>
+                      {(page as Page).title}
+                    </Link>
+                  </Button>
+                </li>
+              ))}
+              {linkCategorySublist.externalLinks?.map((externalLink) => (
+                <li key={externalLink.title}>
+                  <Button
+                    asChild
+                    className="my-3 flex w-full items-center justify-start gap-2"
+                    variant="outlineLink"
+                  >
+                    <Link
+                      href={localizeHref(externalLink.href, locale)}
+                      target="_blank"
+                    >
+                      <RenderIcon className="size-6" name={externalLink.icon} />
+                      <span>{externalLink.title}</span>
+                      <ExternalLinkIcon className="size-4" />
+                    </Link>
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </div>
         ))}
       </CollapsibleContent>
     </Collapsible>
@@ -164,14 +166,14 @@ export function LinkList({
       <Separator className="my-2" />
       <footer className="mb-8 pt-4">
         {footerSponsors.map((sponsorRow) => (
-          <ul className="space-y-4" key={sponsorRow.id}>
+          <div className="space-y-4" key={sponsorRow.id}>
             <h2 className="text-center">{sponsorRow.title}</h2>
             <PartnerLogos
               statuses={sponsorRow.types ?? ["mainPartner"]}
               size="medium"
               type="mobileRow"
             />
-          </ul>
+          </div>
         ))}
       </footer>
     </div>

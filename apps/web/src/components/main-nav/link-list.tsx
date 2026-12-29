@@ -103,9 +103,9 @@ function NavigationLink({
         <ul className="flex flex-wrap justify-center gap-x-8 gap-y-6 p-6 xl:gap-x-16 xl:p-8">
           {pageOrTopic.topicConfig?.categories?.map((linkCategorySublist) => (
             <li key={linkCategorySublist.title}>
-              <header className="mb-4 text-xl font-bold">
+              <h2 className="mb-4 text-xl font-bold">
                 {linkCategorySublist.title}
-              </header>
+              </h2>
               <ul>
                 {linkCategorySublist.pages?.map(({ page }) => (
                   <li key={(page as Page).id}>
