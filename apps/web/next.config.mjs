@@ -31,6 +31,8 @@ const nextConfig = {
   poweredByHeader: false,
   // Caps how long shared caches may serve stale pages (stale-while-revalidate)
   expireTime: 3600,
+  // Cap the in-memory ISR cache (default 50 MiB); Cloudflare and disk cache handle the rest
+  cacheMaxMemorySize: 10 * 1024 * 1024,
   images: {
     minimumCacheTTL: 3600,
     contentDispositionType: "inline",

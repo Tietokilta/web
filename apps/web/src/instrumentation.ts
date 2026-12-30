@@ -1,6 +1,10 @@
 import type { MainNavigation } from "@payload-types";
 import { SELF_URL } from "./util";
 
+const WARM_CONCURRENCY = 2;
+const WARM_TIMEOUT_MS = 15_000;
+const HEALTH_TIMEOUT_MS = 5_000;
+
 export function register() {
   if (
     process.env.NODE_ENV !== "production" ||
@@ -39,6 +43,7 @@ async function warmCache(baseUrl: string) {
     try {
       const res = await fetch(
         `${baseUrl}/api/globals/main-navigation?locale=${locale}&depth=1`,
+        { signal: AbortSignal.timeout(WARM_TIMEOUT_MS) },
       );
       const nav = (await res.json()) as MainNavigation;
       for (const path of extractNavPaths(nav)) {
@@ -53,12 +58,32 @@ async function warmCache(baseUrl: string) {
     }
   }
 
-  // Warm nav-linked pages (deduplicated across locales)
-  await Promise.allSettled([...paths].map((path) => warmUrl(baseUrl, path)));
+  // Warm nav-linked pages with bounded concurrency to avoid spiking SSR memory
+  await runWithConcurrency([...paths], WARM_CONCURRENCY, (path) =>
+    warmUrl(baseUrl, path),
+  );
 
   const total = paths.size + locales.length;
   // eslint-disable-next-line no-console -- startup logging
   console.log(`[cache-warming] Done — warmed ${String(total)} pages`);
+}
+
+async function runWithConcurrency<T>(
+  items: T[],
+  limit: number,
+  worker: (item: T) => Promise<void>,
+) {
+  let nextIndex = 0;
+  const runWorker = async () => {
+    while (nextIndex < items.length) {
+      const index = nextIndex;
+      nextIndex += 1;
+      await worker(items[index]);
+    }
+  };
+  await Promise.all(
+    Array.from({ length: Math.min(limit, items.length) }, runWorker),
+  );
 }
 
 async function waitForReady(
@@ -67,7 +92,10 @@ async function waitForReady(
 ): Promise<boolean> {
   for (let i = 0; i < maxAttempts; i++) {
     try {
-      const res = await fetch(`${baseUrl}/next_api/health`);
+      const res = await fetch(`${baseUrl}/next_api/health`, {
+        signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS),
+      });
+      await res.arrayBuffer();
       if (res.ok) return true;
     } catch {
       // Server not ready yet
@@ -81,7 +109,11 @@ async function waitForReady(
 
 async function warmUrl(baseUrl: string, path: string) {
   try {
-    await fetch(`${baseUrl}${path}`);
+    const res = await fetch(`${baseUrl}${path}`, {
+      redirect: "manual",
+      signal: AbortSignal.timeout(WARM_TIMEOUT_MS),
+    });
+    await res.arrayBuffer();
     // eslint-disable-next-line no-console -- startup logging
     console.log(`[cache-warming] Warmed: ${path}`);
   } catch {
