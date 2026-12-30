@@ -79,11 +79,14 @@ function TextAreaInputRow({
   id,
 }: GenericFieldProps) {
   const htmlId = id ?? `inputfield.${name}`;
+  const compact = name === "attachment_descriptions";
 
   return (
     <div>
       <InputLabel name={label} htmlId={htmlId} />
       <Textarea
+        className={compact ? "mb-2 field-sizing-content min-h-11" : undefined}
+        rows={compact ? 1 : undefined}
         id={htmlId}
         name={name}
         placeholder={placeholder}
@@ -309,20 +312,42 @@ function InputRowArray({
       </label>
       <fieldset id={htmlId} name={name} className="min-w-0">
         <div>
-          {rows.map((row, index) => (
-            <div key={row} id={`${htmlId}.${index.toString()}`}>
-              <h3>
-                {itemLabel} {index + 1}
-              </h3>
-              <Row state={state} index={index} />
-              <DeleteButton
-                disabled={rows.length === minimumRows}
-                onClick={() => {
-                  setRows(rows.filter((filterRow) => filterRow !== row));
-                }}
-              />
-            </div>
-          ))}
+          {rows.map((row, index) => {
+            const attachment = name === "attachments";
+            const remove = () => setRows(rows.filter((other) => other !== row));
+            const heading = itemLabel + " " + (index + 1).toString();
+            return (
+              <div
+                key={row}
+                id={`${htmlId}.${index.toString()}`}
+                className={attachment ? "mb-5" : undefined}
+              >
+                {attachment ? (
+                  <div className="flex items-center justify-between">
+                    <h3 className="my-0!">{heading}</h3>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="h-11 px-2 text-danger-700"
+                      aria-label={t("Remove") + " " + heading}
+                      onClick={remove}
+                    >
+                      {t("Remove")}
+                    </Button>
+                  </div>
+                ) : (
+                  <h3>{heading}</h3>
+                )}
+                <Row state={state} index={index} />
+                {!attachment ? (
+                  <DeleteButton
+                    disabled={rows.length === minimumRows}
+                    onClick={remove}
+                  />
+                ) : null}
+              </div>
+            );
+          })}
         </div>
         <Button type="button" className="mt-2" onClick={addRow}>
           {t("Add")}
@@ -432,7 +457,7 @@ function InvoiceItem({
   );
 }
 
-function ReceiptPreview({ file }: { file: File }) {
+function ReceiptPreview({ file, fileId }: { file: File; fileId: string }) {
   const locale = useLocale();
   const t = useTranslations("invoicegenerator");
   const image = useRef<HTMLImageElement>(null);
@@ -452,7 +477,7 @@ function ReceiptPreview({ file }: { file: File }) {
         : `${file.size} B`;
 
   return (
-    <div className="not-prose flex items-center gap-3 rounded-md border-2 border-gray-900 bg-gray-100 px-3 py-2 text-sm peer-hover:bg-gray-200 peer-focus-visible:ring-2 peer-focus-visible:ring-gray-600 peer-focus-visible:ring-offset-2">
+    <div className="not-prose flex items-center gap-3 rounded-md border-2 border-gray-900 bg-gray-100 px-3 py-2 text-sm peer-focus-visible:ring-2 peer-focus-visible:ring-gray-600 peer-focus-visible:ring-offset-2">
       {/\.(jpe?g|png|gif)$/i.test(file.name) ? (
         // oxlint-disable-next-line next/no-img-element -- local blob, never uploaded for optimization
         <img
@@ -474,9 +499,13 @@ function ReceiptPreview({ file }: { file: File }) {
         </div>
         <span className="text-xs text-gray-700">{size}</span>
       </div>
-      <span aria-hidden="true" className="text-sm underline underline-offset-2">
-        {t("Change file")}
-      </span>
+      <Button
+        asChild
+        variant="outline"
+        className="relative z-20 h-11 cursor-pointer px-3"
+      >
+        <label htmlFor={fileId}>{t("Change file")}</label>
+      </Button>
     </div>
   );
 }
@@ -489,7 +518,8 @@ function AttachmentRow({
   index: number;
 }) {
   const t = useTranslations("invoicegenerator");
-  const fileId = `attachments[${index.toString()}]`;
+  const fileId = useId();
+  const fileKey = `attachments[${index.toString()}]`;
   const row = useRef<HTMLFieldSetElement>(null);
   const [selection, setSelection] = useState<File | "checking">();
   const checking = selection === "checking";
@@ -505,7 +535,7 @@ function AttachmentRow({
     message: string;
   }>();
   const message =
-    feedback?.state === state ? feedback.message : state?.errors?.[fileId];
+    feedback?.state === state ? feedback.message : state?.errors?.[fileKey];
 
   async function checkReceipt(input: HTMLInputElement) {
     const file = input.files?.[0];
@@ -580,6 +610,7 @@ function AttachmentRow({
                 : undefined
             }
             id={fileId}
+            data-field={fileKey}
             name="attachments"
             type="file"
             accept=".jpg,.jpeg,.png,.gif,.svg,.pdf"
@@ -598,7 +629,7 @@ function AttachmentRow({
             onChange={(event) => void checkReceipt(event.currentTarget)}
             required
           />
-          {receipt ? <ReceiptPreview file={receipt} /> : null}
+          {receipt ? <ReceiptPreview file={receipt} fileId={fileId} /> : null}
         </div>
         {checking ? (
           <output id={`${fileId}-status`} className="text-sm text-gray-700">
@@ -679,11 +710,10 @@ function InvoiceGeneratorContent({ costPools, build }: InvoiceProps) {
   useEffect(() => {
     const errorFields = state?.errors ? Object.keys(state.errors) : [];
     if (errorFields.length !== 0) {
-      const firstErrorField = errorFields[0];
-      const inputWithError =
-        (document.getElementsByName(
-          firstErrorField,
-        )[0] as HTMLElement | null) ?? document.getElementById(firstErrorField);
+      const key = CSS.escape(errorFields[0]);
+      const inputWithError = formRef.current?.querySelector<HTMLElement>(
+        `[name="${key}"], [id="${key}"], [data-field="${key}"]`,
+      );
       inputWithError?.scrollIntoView({ block: "center" });
       inputWithError?.focus({ preventScroll: true });
       if (inputWithError && document.activeElement === inputWithError) return;

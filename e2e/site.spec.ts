@@ -695,12 +695,14 @@ test("receipt previews follow the selected file and row", async ({ page }) => {
   await expect(attachments.getByText(pdfName)).toBeVisible();
   await expect(fileIcon).toBeVisible();
   await picker.scrollIntoViewIfNeeded();
-  await expect(attachments.getByText("Change", { exact: true })).toBeInViewport(
-    { ratio: 1 },
-  );
+  const change = attachments.getByText("Change", { exact: true });
+  await expect(change).toBeInViewport({ ratio: 1 });
   await expect(attachments.getByText("receipt.jpg")).toHaveCount(0);
   await expect(attachments.getByText("1.5 MB")).toBeVisible();
-  await picker.setInputFiles({
+  const chooser = page.waitForEvent("filechooser");
+  await change.click();
+  const fileChooser = await chooser;
+  await fileChooser.setFiles({
     name: "receipt.svg",
     mimeType: "image/svg+xml",
     buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'),
@@ -708,7 +710,20 @@ test("receipt previews follow the selected file and row", async ({ page }) => {
   await expect(attachments.getByText("receipt.svg")).toBeVisible();
   await expect(fileIcon).toBeVisible();
   await expect(preview).toHaveCount(0);
-  await attachments.getByText("Remove").click();
+  await attachments.getByText("Add", { exact: true }).click();
+  const description = attachments.locator("textarea").nth(1);
+  const height = await description.evaluate((el) => el.clientHeight);
+  const lines = "First line\nSecond line\nThird line";
+  await description.fill(lines);
+  if (await page.evaluate(() => CSS.supports("field-sizing", "content"))) {
+    expect(await description.evaluate((el) => el.clientHeight)).toBeGreaterThan(
+      height,
+    );
+  }
+  await attachments
+    .getByRole("button", { name: "Remove Attachment 1" })
+    .click();
+  await expect(attachments.locator("textarea")).toHaveValue(lines);
   await expect(fileIcon).toHaveCount(0);
 });
 
