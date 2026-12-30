@@ -12,7 +12,7 @@ import WeeklyNewsletterPage from "@custom-pages/weekly-newsletter-page";
 import WeeklyNewslettersListPage from "@custom-pages/weekly-newsletters-list-page";
 import type { EditorState } from "@lexical-types";
 import { fetchPage, fetchPagePaths } from "@lib/api/pages";
-import { generateTocFromRichText } from "@lib/utils";
+import { generateTocFromRichText, insertSoftHyphens } from "@lib/utils";
 import { setLocaleFromParams, type Locale } from "@locales/server";
 import type { Page as CMSPage } from "@payload-types";
 
@@ -193,9 +193,9 @@ async function Page(props: Props) {
         id="main"
         className="relative mb-8 flex flex-col items-center gap-2 md:gap-6"
       >
-        <header className="full-bleed flex h-[15svh] items-center justify-center self-stretch bg-gray-900 p-2 px-[max(0.5rem,var(--safe-x))] text-gray-100 md:h-[25svh]">
-          <h1 className="font-mono text-4xl hyphens-auto md:text-5xl">
-            {page.title}
+        <header className="full-bleed flex min-h-[15svh] items-center justify-center self-stretch bg-gray-900 p-2 px-[max(0.5rem,var(--safe-x))] text-gray-100 md:min-h-[25svh]">
+          <h1 className="font-mono text-4xl wrap-anywhere hyphens-auto md:text-5xl">
+            {insertSoftHyphens(page.title)}
           </h1>
         </header>
 
