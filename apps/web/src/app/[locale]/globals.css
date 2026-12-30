@@ -93,3 +93,10 @@
     @apply backdrop-blur-xs;
   }
 }
+
+/* Leave room on the left when the page has a contents sidebar. */
+@media (width >= theme(--breakpoint-xl)) {
+  main :has(> nav) ~ article [data-committee-list] {
+    @apply -mr-72 ml-0;
+  }
+}

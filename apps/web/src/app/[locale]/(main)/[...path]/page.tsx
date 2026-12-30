@@ -2,6 +2,7 @@ import { Card } from "@tietokilta/ui";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { AdminBar } from "@components/admin-bar";
+import { committeesWithHeadings } from "@components/committee-list";
 import { LexicalSerializer } from "@components/lexical/lexical-serializer";
 import { LivePreview } from "@components/live-preview-server";
 import { TableOfContents } from "@components/table-of-contents";
@@ -105,6 +106,24 @@ export const generateMetadata = async (props: Props): Promise<Metadata> => {
   };
 };
 
+async function pageContents(
+  content: EditorState | undefined,
+  topLevelOnly: boolean,
+) {
+  const entries = generateTocFromRichText(content, topLevelOnly);
+  const items = await Promise.all(
+    entries.map(async (entry) => {
+      if (!("committeeYear" in entry)) return entry;
+      const cards = await committeesWithHeadings(
+        entry.committeeYear,
+        entry.prefix,
+      );
+      return cards.flatMap(({ heading }) => heading ?? []);
+    }),
+  );
+  return items.flat();
+}
+
 function Content({ content }: { content?: EditorState }) {
   if (!content) return null;
 
@@ -183,7 +202,7 @@ async function Page(props: Props) {
         <div className="relative m-auto flex max-w-full flex-col gap-8 p-4 md:p-6">
           {page.tableOfContents !== "none" ? (
             <TableOfContents
-              toc={generateTocFromRichText(
+              toc={await pageContents(
                 content,
                 page.tableOfContents === "top-level",
               )}

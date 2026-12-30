@@ -222,6 +222,112 @@ test("the events page shows the event calendar and downloads the feed only when 
   expect(feedRequests).toEqual([]);
 });
 
+test("wide committee grids fit four members and wrap long titles", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/fi/toimarit/2025");
+  const members = page.locator(
+    "section:has(#committee-2025-digitoimikunta) li",
+  );
+  await expect(members.nth(3)).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const firstRow = await members.evaluateAll((items) => {
+    const top = items[0].getBoundingClientRect().top;
+    return items.filter((item) => item.getBoundingClientRect().top === top)
+      .length;
+  });
+  expect(firstRow).toBe(4);
+  const overflow = await page
+    .locator("main article section li")
+    .evaluateAll(
+      (items) =>
+        items.filter((item) => item.scrollWidth > item.clientWidth).length,
+    );
+  expect(overflow).toBe(0);
+});
+
+test("committee cards have direct links when contents are enabled", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/fi/toimarit/2025");
+  const contents = page.locator("main nav:visible");
+  const link = contents.getByRole("link", { name: /Digi.*toimikunta/ });
+  await link.click();
+  await expect(page).toHaveURL(/#committee-2025-digitoimikunta$/);
+  const heading = page.getByRole("heading", { name: "Digitoimikunta" });
+  await expect(heading).toBeInViewport();
+  const menu = await contents.boundingBox();
+  const card = await page
+    .locator("section:has(#committee-2025-digitoimikunta)")
+    .boundingBox();
+  if (!menu || !card) throw new Error("Missing sidebar or committee card");
+  expect(menu.x + menu.width).toBeLessThan(card.x);
+  await page.reload();
+  await expect(heading).toBeInViewport();
+  await page.goto("/fi/toimarit/2024");
+  await expect(
+    page.getByRole("heading", { name: "Toimarit 2024" }),
+  ).toBeVisible();
+  await expect(contents).toHaveCount(0);
+  await expect(
+    page.locator("article [data-committee-list]").first(),
+  ).toBeVisible();
+
+  await page.goto("/fi/yhdenvertaisuus/haryt");
+  const direct = contents.getByRole("link", { name: /Tietokillan häirintä/ });
+  await direct.click();
+  const target = page.getByRole("heading", { name: /Tietokillan häirintä/ });
+  await expect(target).toBeInViewport();
+  const id = await target.getAttribute("id");
+  expect(id).toMatch(/^committee-card-2025-/);
+  await expect(page).toHaveURL(`/fi/yhdenvertaisuus/haryt#${id}`);
+});
+
+test("the same committee in two columns gets two link targets", async ({
+  request,
+  page,
+}) => {
+  const committee = {
+    type: "relationship",
+    version: 1,
+    relationTo: "committees",
+    value: { id: "67a7e27cbc1fd6ed3e47b6ef" },
+  };
+  const column = {
+    content: { root: { type: "root", version: 1, children: [committee] } },
+  };
+  const columns = {
+    type: "block",
+    version: 2,
+    fields: { blockType: "columns", columns: [column, column] },
+  };
+  const response = await request.post("/api/pages?locale=fi", {
+    headers: { Authorization: `JWT ${process.env.E2E_ADMIN_TOKEN}` },
+    data: {
+      title: "Repeated committee",
+      description: "Two columns",
+      slug: "repeated-committee",
+      type: "standard",
+      _status: "published",
+      content: { root: { type: "root", version: 1, children: [columns] } },
+    },
+  });
+  expect(response.ok(), await response.text()).toBe(true);
+  await page.goto("/fi/repeated-committee");
+  const links = page.locator('main nav:visible a[href^="#committee-card-"]');
+  await expect(links).toHaveCount(2);
+  const headings = page.locator("article h2");
+  await expect(headings).toHaveCount(2);
+  const ids = await headings.evaluateAll((items) =>
+    items.map((item) => item.id),
+  );
+  expect(ids[0]).not.toBe(ids[1]);
+  await expect(links.nth(0)).toHaveAttribute("href", `#${ids[0]}`);
+  await expect(links.nth(1)).toHaveAttribute("href", `#${ids[1]}`);
+});
+
 test("the invoice generator form renders", async ({ page }) => {
   await page.goto("/fi/laskugeneraattori");
   await expect(

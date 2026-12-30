@@ -10,6 +10,7 @@ import type { BlockNode, Node, RelationshipNode } from "@lexical-types";
 import { type Media } from "@payload-types";
 import {
   cn,
+  committeeHeading,
   insertSoftHyphens,
   lexicalNodeToTextContent,
   makeUniqueId,
@@ -40,10 +41,11 @@ import {
 
 export function LexicalSerializer({
   nodes,
+  seenIds = new Map<string, number>(),
 }: {
   nodes: Node[];
+  seenIds?: Map<string, number>;
 }): React.ReactNode {
-  const seenIds = new Map<string, number>();
   return (
     <>
       {nodes.map((node, index): JSX.Element | null => (
@@ -92,7 +94,7 @@ function LexicalNodeSerializer({
 
   const serializedChildren =
     "children" in node && node.children ? (
-      <LexicalSerializer nodes={node.children} />
+      <LexicalSerializer nodes={node.children} seenIds={seenIds} />
     ) : null;
 
   switch (node.type) {
@@ -249,10 +251,10 @@ function LexicalNodeSerializer({
       );
     }
     case "relationship": {
-      return <Relationship node={node} />;
+      return <Relationship node={node} seenIds={seenIds} />;
     }
     case "block": {
-      return <Block node={node} />;
+      return <Block node={node} seenIds={seenIds} />;
     }
     default:
       // eslint-disable-next-line no-console -- Nice to know if something is missing
@@ -261,7 +263,13 @@ function LexicalNodeSerializer({
   }
 }
 
-function Relationship({ node }: { node: RelationshipNode }) {
+function Relationship({
+  node,
+  seenIds,
+}: {
+  node: RelationshipNode;
+  seenIds: Map<string, number>;
+}) {
   switch (node.relationTo) {
     case "pages": {
       return (
@@ -287,7 +295,17 @@ function Relationship({ node }: { node: RelationshipNode }) {
       return <AdminGrid admin={node.value} />;
     }
     case "committees": {
-      return <CommitteeCard isTightLayout committee={node.value} />;
+      return (
+        <CommitteeCard
+          isTightLayout
+          committee={node.value}
+          headingId={
+            node.value?.name
+              ? committeeHeading(node.value, seenIds).id
+              : undefined
+          }
+        />
+      );
     }
     case "magazines": {
       return <MagazineList magazine={node.value} />;
@@ -304,10 +322,27 @@ function Relationship({ node }: { node: RelationshipNode }) {
   }
 }
 
-function Block({ node }: { node: BlockNode }) {
+function Block({
+  node,
+  seenIds,
+}: {
+  node: BlockNode;
+  seenIds: Map<string, number>;
+}) {
+  // Match the contents list, which counts repeated headings across the whole document.
+  function renderContent(nodes: Node[]) {
+    return <LexicalSerializer nodes={nodes} seenIds={seenIds} />;
+  }
+
   switch (node.fields.blockType) {
     case "committees-in-year": {
-      return <CommitteeList year={node.fields.year} />;
+      const { year } = node.fields;
+      return (
+        <CommitteeList
+          year={year}
+          prefix={makeUniqueId(`committee-${year}`, seenIds)}
+        />
+      );
     }
     case "image-link-grid": {
       return (
@@ -324,7 +359,7 @@ function Block({ node }: { node: BlockNode }) {
       return (
         <HighlightCard
           content={node.fields.content}
-          Renderer={LexicalSerializer}
+          renderContent={renderContent}
         />
       );
     }
@@ -350,7 +385,7 @@ function Block({ node }: { node: BlockNode }) {
         <CollapsibleBlock
           header={node.fields.header}
           content={node.fields.content.root.children}
-          Renderer={LexicalSerializer}
+          renderContent={renderContent}
         />
       );
     }
@@ -358,7 +393,7 @@ function Block({ node }: { node: BlockNode }) {
       return (
         <ColumnsBlock
           columns={node.fields.columns}
-          Renderer={LexicalSerializer}
+          renderContent={renderContent}
         />
       );
     }

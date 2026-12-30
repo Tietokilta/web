@@ -5,13 +5,13 @@ import type { Node } from "@lexical-types";
 interface CollapsibleBlockProps {
   header: string;
   content: Node[];
-  Renderer: React.ComponentType<{ nodes: Node[] }>;
+  renderContent: (nodes: Node[]) => React.ReactNode;
 }
 
 export function CollapsibleBlock({
   header,
   content,
-  Renderer,
+  renderContent,
 }: CollapsibleBlockProps): JSX.Element {
   return (
     <div className="not-prose relative my-4 flex overflow-hidden rounded-md border-2 border-gray-900 px-2 pt-11 font-mono shadow-solid md:px-3">
@@ -20,9 +20,7 @@ export function CollapsibleBlock({
           <p className="self-center truncate font-medium">{header}</p>
           <ChevronDownIcon className="size-6 transition-all group-open:rotate-180" />
         </summary>
-        <div className="py-2">
-          <Renderer nodes={content} />
-        </div>
+        <div className="py-2">{renderContent(content)}</div>
       </details>
     </div>
   );
