@@ -7,6 +7,9 @@ ENV PORT=3000
 # Node 24 grows the young generation to 128 MiB, which costs ~100 MiB of RSS
 # under load. 16 MiB semi-spaces match Node 22 at the same throughput.
 ENV NODE_OPTIONS=--max-semi-space-size=16
+# Limit glibc malloc arenas on node-slim so concurrent SSR bursts don't retain
+# hundreds of megabytes of freed native memory.
+ENV MALLOC_ARENA_MAX=2
 RUN groupadd --system --gid 1001 nodejs \
     && useradd --system --uid 1001 --gid nodejs nodejs
 WORKDIR /app

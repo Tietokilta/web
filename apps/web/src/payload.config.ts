@@ -57,6 +57,11 @@ declare module "payload" {
 
 import { env } from "./env";
 
+// Disable libvips operation cache and limit worker threads to keep RSS low
+// during Payload media uploads on the shared App Service plan.
+sharp.cache(false);
+sharp.concurrency(1);
+
 const autoLogin =
   env.PAYLOAD_PUBLIC_DEVELOPMENT_AUTOLOGIN_EMAIL &&
   env.PAYLOAD_PUBLIC_DEVELOPMENT_AUTOLOGIN_PASSWORD
