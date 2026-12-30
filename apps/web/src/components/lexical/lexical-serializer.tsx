@@ -41,10 +41,11 @@ import {
 
 export function LexicalSerializer({
   nodes,
+  seenIds = new Map<string, number>(),
 }: {
   nodes: Node[];
+  seenIds?: Map<string, number>;
 }): React.ReactNode {
-  const seenIds = new Map<string, number>();
   return (
     <>
       {nodes.map((node, index): JSX.Element | null => (
@@ -93,7 +94,7 @@ function LexicalNodeSerializer({
 
   const serializedChildren =
     "children" in node && node.children ? (
-      <LexicalSerializer nodes={node.children} />
+      <LexicalSerializer nodes={node.children} seenIds={seenIds} />
     ) : null;
 
   switch (node.type) {
@@ -328,6 +329,11 @@ function Block({
   node: BlockNode;
   seenIds: Map<string, number>;
 }) {
+  // Match the contents list, which counts repeated headings across the whole document.
+  function renderContent(nodes: Node[]) {
+    return <LexicalSerializer nodes={nodes} seenIds={seenIds} />;
+  }
+
   switch (node.fields.blockType) {
     case "committees-in-year": {
       const { year } = node.fields;
@@ -353,7 +359,7 @@ function Block({
       return (
         <HighlightCard
           content={node.fields.content}
-          Renderer={LexicalSerializer}
+          renderContent={renderContent}
         />
       );
     }
@@ -379,7 +385,7 @@ function Block({
         <CollapsibleBlock
           header={node.fields.header}
           content={node.fields.content.root.children}
-          Renderer={LexicalSerializer}
+          renderContent={renderContent}
         />
       );
     }
@@ -387,7 +393,7 @@ function Block({
       return (
         <ColumnsBlock
           columns={node.fields.columns}
-          Renderer={LexicalSerializer}
+          renderContent={renderContent}
         />
       );
     }

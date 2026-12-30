@@ -3,12 +3,12 @@ import type { ColumnsBlockNode, Node } from "@lexical-types";
 
 interface ColumnsBlockProps {
   columns: ColumnsBlockNode["fields"]["columns"];
-  Renderer: React.ComponentType<{ nodes: Node[] }>;
+  renderContent: (nodes: Node[]) => React.ReactNode;
 }
 
 export function ColumnsBlock({
   columns,
-  Renderer,
+  renderContent,
 }: ColumnsBlockProps): JSX.Element {
   const style: CSSProperties = {
     gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))`,
@@ -18,7 +18,7 @@ export function ColumnsBlock({
       {columns.map((column, index) => (
         // eslint-disable-next-line react/no-array-index-key -- stable order
         <div key={column.id ?? index}>
-          <Renderer nodes={column.content.root.children} />
+          {renderContent(column.content.root.children)}
         </div>
       ))}
     </div>

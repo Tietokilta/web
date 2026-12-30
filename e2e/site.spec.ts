@@ -285,6 +285,49 @@ test("committee cards have direct links when contents are enabled", async ({
   await expect(page).toHaveURL(`/fi/yhdenvertaisuus/haryt#${id}`);
 });
 
+test("the same committee in two columns gets two link targets", async ({
+  request,
+  page,
+}) => {
+  const committee = {
+    type: "relationship",
+    version: 1,
+    relationTo: "committees",
+    value: { id: "67a7e27cbc1fd6ed3e47b6ef" },
+  };
+  const column = {
+    content: { root: { type: "root", version: 1, children: [committee] } },
+  };
+  const columns = {
+    type: "block",
+    version: 2,
+    fields: { blockType: "columns", columns: [column, column] },
+  };
+  const response = await request.post("/api/pages?locale=fi", {
+    headers: { Authorization: `JWT ${process.env.E2E_ADMIN_TOKEN}` },
+    data: {
+      title: "Repeated committee",
+      description: "Two columns",
+      slug: "repeated-committee",
+      type: "standard",
+      _status: "published",
+      content: { root: { type: "root", version: 1, children: [columns] } },
+    },
+  });
+  expect(response.ok(), await response.text()).toBe(true);
+  await page.goto("/fi/repeated-committee");
+  const links = page.locator('main nav:visible a[href^="#committee-card-"]');
+  await expect(links).toHaveCount(2);
+  const headings = page.locator("article h2");
+  await expect(headings).toHaveCount(2);
+  const ids = await headings.evaluateAll((items) =>
+    items.map((item) => item.id),
+  );
+  expect(ids[0]).not.toBe(ids[1]);
+  await expect(links.nth(0)).toHaveAttribute("href", `#${ids[0]}`);
+  await expect(links.nth(1)).toHaveAttribute("href", `#${ids[1]}`);
+});
+
 test("the invoice generator form renders", async ({ page }) => {
   await page.goto("/fi/laskugeneraattori");
   await expect(
