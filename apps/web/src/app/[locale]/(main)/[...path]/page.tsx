@@ -206,7 +206,6 @@ async function Page(props: Props) {
                 content,
                 page.tableOfContents === "top-level",
               )}
-              topLevelOnly={page.tableOfContents === "top-level"}
             />
           ) : null}
           <Card className="max-w-prose">

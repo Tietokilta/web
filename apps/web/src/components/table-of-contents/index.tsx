@@ -1,8 +1,7 @@
 "use client";
 
 import { ChevronDownIcon } from "@tietokilta/ui";
-import Link from "next/link";
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cn, insertSoftHyphens, type TocItem } from "../../lib/utils";
 
 function HeadingList({
@@ -27,16 +26,17 @@ function HeadingList({
           )}
           key={item.id}
         >
-          <Link
+          <a
             className={cn(
               "underline-offset-2 hover:underline focus-visible:font-bold focus-visible:outline-2 focus-visible:outline-offset-8",
               item.id === activeHeadingId && "font-bold underline",
             )}
             href={`#${item.id}`}
+            aria-current={item.id === activeHeadingId ? "location" : undefined}
             onClick={() => onHeadingClick?.(item)}
           >
             {insertSoftHyphens(item.text)}
-          </Link>
+          </a>
         </li>
       ))}
     </ul>
@@ -113,96 +113,61 @@ function Mobile({
   );
 }
 
-const useActiveHeading = ({ topLevelOnly = false } = {}) => {
-  const [activeId, setActiveId] = useState<string>();
+export function TableOfContents({ toc }: { toc: TocItem[] }) {
+  const [activeHeadingId, setActiveId] = useState<string>();
 
-  const headingElementsRef: RefObject<
-    Record<string, IntersectionObserverEntry>
-  > = useRef({});
-  const articleRef = useRef<IntersectionObserverEntry>(undefined);
   useEffect(() => {
-    const callback: IntersectionObserverCallback = (entries) => {
-      const leadParagraph = entries.at(0);
-      const headings =
-        leadParagraph?.target.tagName !== "p" ? entries : entries.slice(1);
+    const main = document.querySelector("main");
+    if (!main || !toc.length) return undefined;
+    let targets: { id: string; top: number }[] = [];
 
-      articleRef.current = leadParagraph;
-      headingElementsRef.current = headings.reduce((map, heading) => {
-        map[heading.target.id] = heading;
-        return map;
-      }, headingElementsRef.current);
-
-      const visibleHeadings: IntersectionObserverEntry[] = [];
-      Object.values(headingElementsRef.current).forEach((headingElement) => {
-        if (headingElement.isIntersecting) visibleHeadings.push(headingElement);
-      });
-
-      if (visibleHeadings.length === 0 && articleRef.current?.isIntersecting) {
-        setActiveId(undefined);
-        return;
+    function track() {
+      const y = window.scrollY + 1;
+      // Several short sections can share the last reachable scroll position.
+      // Prefer the requested fragment there, otherwise highlight the last one.
+      if (y + window.innerHeight >= document.documentElement.scrollHeight) {
+        const requested = targets.find(
+          ({ id, top }) =>
+            id === location.hash.slice(1) && top >= window.scrollY - 1,
+        );
+        if (requested || window.scrollY > 0) {
+          setActiveId((requested ?? targets.at(-1))?.id);
+          return;
+        }
       }
-
-      if (visibleHeadings.length === 1) {
-        setActiveId(visibleHeadings[0].target.id);
-        return;
-      }
-
-      const getIndexFromId = (id: string) =>
-        headingElements.findIndex((heading) => heading.id === id);
-      const byIndex = (
-        a: IntersectionObserverEntry,
-        b: IntersectionObserverEntry,
-      ) => getIndexFromId(a.target.id) - getIndexFromId(b.target.id);
-
-      if (visibleHeadings.length > 1) {
-        const sortedVisibleHeadings = visibleHeadings.sort(byIndex);
-        setActiveId(sortedVisibleHeadings[0].target.id);
-      }
-    };
-
-    // The sticky nav grows by the top safe-area inset, so measure it instead
-    // of assuming 80px
-    const navBottom = Math.max(
-      0,
-      ...Array.from(
-        document.querySelectorAll(".sticky.top-0"),
-        (nav) => nav.getBoundingClientRect().bottom,
-      ),
-    );
-    const observer = new IntersectionObserver(callback, {
-      rootMargin: `-${String(Math.round(navBottom) + 16)}px 0px -60% 0px`,
-    });
-
-    const leadParagraph = document.querySelector("main p:first-of-type");
-    if (leadParagraph) {
-      observer.observe(leadParagraph);
+      setActiveId(targets.findLast(({ top }) => top <= y)?.id);
     }
-    const headingSelector = topLevelOnly ? "h2" : "h2, h3";
-    const headingElements = Array.from(
-      document.querySelectorAll(headingSelector),
-    );
-    headingElements.forEach((element) => {
-      observer.observe(element);
-    });
 
+    const collect = () => {
+      // Measure at layout changes. A heading becomes current at the same
+      // scroll position a link to its fragment would land on.
+      targets = [];
+      for (const { id } of toc) {
+        const heading = document.getElementById(id);
+        if (!heading?.getClientRects().length) continue;
+        const margin = parseFloat(getComputedStyle(heading).scrollMarginTop);
+        targets.push({
+          id,
+          top: heading.getBoundingClientRect().top + window.scrollY - margin,
+        });
+      }
+      track();
+    };
+    collect();
+    const observer = new ResizeObserver(collect);
+    observer.observe(main);
+    window.addEventListener("scroll", track, { passive: true });
+    window.addEventListener("resize", collect);
+    window.addEventListener("hashchange", track);
     return () => {
       observer.disconnect();
+      window.removeEventListener("scroll", track);
+      window.removeEventListener("resize", collect);
+      window.removeEventListener("hashchange", track);
     };
-  }, [topLevelOnly]);
+  }, [toc]);
 
-  return activeId;
-};
-
-export function TableOfContents({
-  toc,
-  topLevelOnly,
-}: {
-  toc?: TocItem[];
-  topLevelOnly?: boolean;
-}) {
-  const activeHeadingId = useActiveHeading({ topLevelOnly });
-
-  if (!toc || toc.length === 0) return null;
+  if (!toc.length) return null;
 
   return (
     <>
