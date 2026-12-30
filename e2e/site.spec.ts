@@ -76,6 +76,54 @@ test("desktop navigation opens a seeded page and browser back works", async ({
   ).toBeVisible();
 });
 
+test("the contents sidebar selects a short final section at the end of the page", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 1080 });
+  await page.goto("/fi/kilta/eettinenohjesaanto");
+  const contents = page.locator("main nav");
+  const previous = contents.getByRole("link", { name: /18 §/ });
+  await previous.click();
+  await expect(previous).toHaveAttribute("aria-current", "location");
+  const last = contents.getByRole("link", { name: /19 §/ });
+  await last.click();
+  await expect(last).toHaveAttribute("aria-current", "location");
+  await expect(page.getByRole("heading", { name: /19 §/ })).toBeInViewport();
+});
+
+test("the contents picker follows section boundaries in both directions", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/fi/kilta/saannot");
+  const picker = page.locator("main summary");
+  await expect(picker).toBeHidden();
+  await page.evaluate(() => document.fonts.ready);
+  const second = page.locator("h2").filter({ hasText: "2 Jäsenet ja maksut" });
+  // Stop just before the second section, then cross the boundary both ways.
+  await second.evaluate((el) => {
+    el.scrollIntoView();
+    window.scrollBy(0, -40);
+  });
+  await expect(picker).toContainText("1 Nimi");
+  await page.evaluate(() => window.scrollBy(0, 80));
+  await expect(picker).toContainText("2 Jäsenet");
+  await page.evaluate(() => window.scrollBy(0, -80));
+  await expect(picker).toContainText("1 Nimi");
+  await picker.click();
+  await page
+    .locator("main details nav")
+    .getByRole("link", { name: /2 Jäsenet/ })
+    .click();
+  await expect(page).toHaveURL(/#2-jasenet-ja-maksut$/);
+  await expect(picker).toContainText("2 Jäsenet");
+  await expect(second).toBeInViewport();
+  const bar = await picker.boundingBox();
+  const target = await second.boundingBox();
+  if (!bar || !target) throw new Error("Missing picker or heading");
+  expect(target.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+});
+
 const firstEventPage = [
   "E2E-testitapahtuma",
   "E2E-tapahtuma 2",
