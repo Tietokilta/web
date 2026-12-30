@@ -9,6 +9,35 @@
   margin-right: calc(env(safe-area-inset-right) * -1);
 }
 
+@utility page-content {
+  @apply relative m-auto flex max-w-full flex-col gap-8 p-4 md:p-6;
+
+  /* Allow 19rem for the sidebar and mirror it when there's room to centre the article. */
+  &:has(> aside) {
+    @apply lg:w-[calc(65ch+38rem)] lg:pl-[19rem];
+
+    /* Expand wide blocks away from the sidebar. */
+    .wide-block {
+      @apply lg:mx-0 xl:-mr-56 2xl:-mr-64;
+
+      &.committee-grid {
+        /* On laptops leave 19rem for navigation and 2.5rem at the right. */
+        @apply lg:max-xl:w-[min(55rem,100vw-21.5rem-2*var(--safe-x))] 2xl:-mr-96;
+      }
+    }
+  }
+}
+
+@utility wide-block {
+  @apply md:-mx-8 lg:-mx-32 xl:-mx-48 2xl:-mx-64;
+}
+
+@utility committee-grid {
+  & > details > ul {
+    @apply lg:grid-cols-4 lg:gap-4 xl:gap-6 2xl:grid-cols-5;
+  }
+}
+
 @utility scroll-shadows {
   background:
     /* Shadow Cover TOP */
@@ -91,12 +120,5 @@
 @layer components {
   ::backdrop {
     @apply backdrop-blur-xs;
-  }
-}
-
-/* Leave room on the left when the page has a contents sidebar. */
-@media (width >= theme(--breakpoint-xl)) {
-  main :has(> nav) ~ article [data-committee-list] {
-    @apply -mr-72 ml-0;
   }
 }

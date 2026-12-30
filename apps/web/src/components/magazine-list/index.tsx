@@ -42,7 +42,7 @@ export function MagazineList({
       {years.map((year) => (
         <ul
           key={year}
-          className="not-prose relative my-8 flex overflow-hidden rounded-md border-2 border-gray-900 px-4 pt-16 pb-6 font-mono shadow-solid md:-mx-8 md:px-6 lg:-mx-32 xl:-mx-48 2xl:-mx-64"
+          className="not-prose relative wide-block my-8 flex overflow-hidden rounded-md border-2 border-gray-900 px-4 pt-16 pb-6 font-mono shadow-solid md:px-6"
         >
           <div className="absolute top-0 left-0 flex w-full justify-between border-b-2 border-gray-900 bg-gray-100 p-2">
             <div className="flex w-5 gap-1">

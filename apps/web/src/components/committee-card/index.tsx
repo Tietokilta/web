@@ -83,10 +83,9 @@ export function CommitteeCard({
 }): JSX.Element {
   return (
     <section
-      data-committee-list={!isTightLayout || undefined}
       className={cn(
         "not-prose relative my-6 flex overflow-hidden rounded-md border-2 border-gray-900 px-2 pt-11 font-mono shadow-solid md:my-8 md:px-4 lg:px-6",
-        !isTightLayout && "md:-mx-8 lg:-mx-32 xl:-mx-48 2xl:-mx-64",
+        !isTightLayout && "wide-block committee-grid",
       )}
     >
       <details open className="group w-full">
@@ -97,7 +96,7 @@ export function CommitteeCard({
           </span>
           <h2
             id={headingId}
-            className="scroll-mt-40 self-center truncate font-medium xl:scroll-mt-24"
+            className="scroll-mt-40 self-center truncate font-medium lg:scroll-mt-24"
           >
             {committee.name}
           </h2>

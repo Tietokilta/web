@@ -28,7 +28,7 @@ async function NewsItemContent({ item }: { item: NewsItem }) {
   const content = item.content as unknown as EditorState | null;
 
   return (
-    <div className="prose max-w-prose text-pretty hyphens-auto prose-headings:scroll-mt-40 xl:prose-headings:scroll-mt-24">
+    <div className="prose max-w-prose text-pretty hyphens-auto prose-headings:scroll-mt-40 lg:prose-headings:scroll-mt-24">
       {item.linkToSignUp ? (
         <Link
           // Do not create relative links
@@ -68,7 +68,7 @@ function NewsletterCategory({
   if (newsItems.length === 0) return null;
 
   return (
-    <section className="prose max-w-prose text-pretty hyphens-auto prose-headings:scroll-mt-40 xl:prose-headings:scroll-mt-24">
+    <section className="prose max-w-prose text-pretty hyphens-auto prose-headings:scroll-mt-40 lg:prose-headings:scroll-mt-24">
       <h2 className="font-mono text-2xl" id={stringToId(title)}>
         {title}
       </h2>
@@ -102,7 +102,7 @@ async function Calendar({
   }
 
   return (
-    <section className="prose max-w-prose text-pretty hyphens-auto prose-headings:scroll-mt-40 xl:prose-headings:scroll-mt-24">
+    <section className="prose max-w-prose text-pretty hyphens-auto prose-headings:scroll-mt-40 lg:prose-headings:scroll-mt-24">
       <h2 id={stringToId(t("Calendar"))}>{t("Calendar")}</h2>
       {eventsThisWeek.length > 0 ? (
         <div>
@@ -175,7 +175,7 @@ function Greetings({ content }: { content?: EditorState }) {
   if (!content) return null;
 
   return (
-    <div className="prose max-w-prose text-pretty hyphens-auto prose-headings:scroll-mt-40 xl:prose-headings:scroll-mt-24">
+    <div className="prose max-w-prose text-pretty hyphens-auto prose-headings:scroll-mt-40 lg:prose-headings:scroll-mt-24">
       <LexicalSerializer nodes={content.root.children} />
     </div>
   );
@@ -306,10 +306,14 @@ export default async function Page({ slug }: { slug?: string }) {
       id="main"
       className="relative mb-8 flex flex-col items-center gap-2 md:gap-6"
     >
-      <div className="relative m-auto flex max-w-full flex-col gap-8 p-4 md:p-6">
+      <div className="page-content">
         <TableOfContents toc={toc} />
 
-        <div className="max-w-4xl space-y-4 md:my-8 md:space-y-8">
+        <div
+          id="page_content"
+          tabIndex={-1}
+          className="max-w-4xl scroll-mt-24 space-y-4 md:my-8 md:space-y-8"
+        >
           <header className="space-y-2">
             <h1 className="font-mono text-4xl">{weeklyNewsletter.title}</h1>
             <DateTime
@@ -338,7 +342,7 @@ export default async function Page({ slug }: { slug?: string }) {
           />
         </div>
 
-        <footer className="prose max-w-prose text-pretty hyphens-auto prose-headings:scroll-mt-40 xl:prose-headings:scroll-mt-24">
+        <footer className="prose max-w-prose text-pretty hyphens-auto prose-headings:scroll-mt-40 lg:prose-headings:scroll-mt-24">
           <p>
             {t("Read")}{" "}
             <a href={`/${locale}/${path}`}>{t("old weekly newsletters")}</a>
