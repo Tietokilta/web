@@ -20,6 +20,26 @@ test("the root redirects to the Finnish landing page", async ({ page }) => {
   ).toBeVisible();
 });
 
+test("page titles stay inside the header at 320px", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  for (const url of [
+    "/fi/kilta/hallituksenpoytakirjat",
+    "/fi/yhdenvertaisuus/tapahtumaharyt",
+  ]) {
+    await page.goto(url);
+    const header = page.locator("main > header");
+    await expect(header.locator("h1")).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    expect(
+      await header.evaluate(
+        (el) =>
+          el.scrollHeight <= el.clientHeight &&
+          el.scrollWidth <= el.clientWidth,
+      ),
+    ).toBe(true);
+  }
+});
+
 // One test per page, so the pages load in parallel
 for (const [url, heading] of [
   ["/fi/kilta/saannot", "Säännöt"],
