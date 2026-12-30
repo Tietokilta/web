@@ -3,6 +3,7 @@ import { clsx, type ClassValue } from "clsx";
 import { getISOWeek, getISOWeekYear } from "date-fns";
 import { twMerge } from "tailwind-merge";
 import type { EditorState, Node } from "@lexical-types";
+import type { Committee } from "@payload-types";
 import { type Locale } from "../locales/server";
 
 export const cn = (...inputs: ClassValue[]): string => twMerge(clsx(inputs));
@@ -45,9 +46,24 @@ export interface TocItem {
   id: string;
 }
 
+type ContentsEntry = TocItem | { committeeYear: string; prefix: string };
+
+export const committeeHeading = (
+  committee: Committee,
+  seenIds: Map<string, number>,
+  prefix = `committee-card-${committee.year}`,
+): TocItem => ({
+  text: committee.name.trim(),
+  level: 2,
+  id: makeUniqueId(
+    `${prefix}-${stringToId(committee.name) || committee.id}`,
+    seenIds,
+  ),
+});
+
 const collectHeadings = (
   nodes: Node[],
-  toc: TocItem[],
+  toc: ContentsEntry[],
   seenIds: Map<string, number>,
   onlyTopLevel: boolean,
 ): void => {
@@ -61,6 +77,20 @@ const collectHeadings = (
       const id = makeUniqueId(baseId, seenIds);
 
       toc.push({ text, level, id });
+    } else if (
+      node.type === "relationship" &&
+      node.relationTo === "committees" &&
+      node.value?.name
+    ) {
+      toc.push(committeeHeading(node.value, seenIds));
+    } else if (
+      node.type === "block" &&
+      node.fields.blockType === "committees-in-year"
+    ) {
+      toc.push({
+        committeeYear: node.fields.year,
+        prefix: makeUniqueId(`committee-${node.fields.year}`, seenIds),
+      });
     } else if (node.type === "block") {
       walkBlockFields(node.fields, toc, seenIds, onlyTopLevel);
     }
@@ -69,7 +99,7 @@ const collectHeadings = (
 
 const walkBlockFields = (
   value: unknown,
-  toc: TocItem[],
+  toc: ContentsEntry[],
   seenIds: Map<string, number>,
   onlyTopLevel: boolean,
 ): void => {
@@ -88,9 +118,9 @@ const walkBlockFields = (
 export const generateTocFromRichText = (
   content?: EditorState,
   onlyTopLevel = false,
-): TocItem[] => {
+): ContentsEntry[] => {
   if (!content) return [];
-  const toc: TocItem[] = [];
+  const toc: ContentsEntry[] = [];
   const seenIds = new Map<string, number>();
   collectHeadings(content.root.children, toc, seenIds, onlyTopLevel);
   return toc;

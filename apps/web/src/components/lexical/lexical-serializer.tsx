@@ -10,6 +10,7 @@ import type { BlockNode, Node, RelationshipNode } from "@lexical-types";
 import { type Media } from "@payload-types";
 import {
   cn,
+  committeeHeading,
   insertSoftHyphens,
   lexicalNodeToTextContent,
   makeUniqueId,
@@ -249,10 +250,10 @@ function LexicalNodeSerializer({
       );
     }
     case "relationship": {
-      return <Relationship node={node} />;
+      return <Relationship node={node} seenIds={seenIds} />;
     }
     case "block": {
-      return <Block node={node} />;
+      return <Block node={node} seenIds={seenIds} />;
     }
     default:
       // eslint-disable-next-line no-console -- Nice to know if something is missing
@@ -261,7 +262,13 @@ function LexicalNodeSerializer({
   }
 }
 
-function Relationship({ node }: { node: RelationshipNode }) {
+function Relationship({
+  node,
+  seenIds,
+}: {
+  node: RelationshipNode;
+  seenIds: Map<string, number>;
+}) {
   switch (node.relationTo) {
     case "pages": {
       return (
@@ -287,7 +294,17 @@ function Relationship({ node }: { node: RelationshipNode }) {
       return <AdminGrid admin={node.value} />;
     }
     case "committees": {
-      return <CommitteeCard isTightLayout committee={node.value} />;
+      return (
+        <CommitteeCard
+          isTightLayout
+          committee={node.value}
+          headingId={
+            node.value?.name
+              ? committeeHeading(node.value, seenIds).id
+              : undefined
+          }
+        />
+      );
     }
     case "magazines": {
       return <MagazineList magazine={node.value} />;
@@ -304,10 +321,22 @@ function Relationship({ node }: { node: RelationshipNode }) {
   }
 }
 
-function Block({ node }: { node: BlockNode }) {
+function Block({
+  node,
+  seenIds,
+}: {
+  node: BlockNode;
+  seenIds: Map<string, number>;
+}) {
   switch (node.fields.blockType) {
     case "committees-in-year": {
-      return <CommitteeList year={node.fields.year} />;
+      const { year } = node.fields;
+      return (
+        <CommitteeList
+          year={year}
+          prefix={makeUniqueId(`committee-${year}`, seenIds)}
+        />
+      );
     }
     case "image-link-grid": {
       return (

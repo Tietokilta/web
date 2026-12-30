@@ -222,6 +222,69 @@ test("the events page shows the event calendar and downloads the feed only when 
   expect(feedRequests).toEqual([]);
 });
 
+test("wide committee grids fit four members and wrap long titles", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/fi/toimarit/2025");
+  const members = page.locator(
+    "section:has(#committee-2025-digitoimikunta) li",
+  );
+  await expect(members.nth(3)).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const firstRow = await members.evaluateAll((items) => {
+    const top = items[0].getBoundingClientRect().top;
+    return items.filter((item) => item.getBoundingClientRect().top === top)
+      .length;
+  });
+  expect(firstRow).toBe(4);
+  const overflow = await page
+    .locator("main article section li")
+    .evaluateAll(
+      (items) =>
+        items.filter((item) => item.scrollWidth > item.clientWidth).length,
+    );
+  expect(overflow).toBe(0);
+});
+
+test("committee cards have direct links when contents are enabled", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/fi/toimarit/2025");
+  const contents = page.locator("main nav:visible");
+  const link = contents.getByRole("link", { name: /Digi.*toimikunta/ });
+  await link.click();
+  await expect(page).toHaveURL(/#committee-2025-digitoimikunta$/);
+  const heading = page.getByRole("heading", { name: "Digitoimikunta" });
+  await expect(heading).toBeInViewport();
+  const menu = await contents.boundingBox();
+  const card = await page
+    .locator("section:has(#committee-2025-digitoimikunta)")
+    .boundingBox();
+  if (!menu || !card) throw new Error("Missing sidebar or committee card");
+  expect(menu.x + menu.width).toBeLessThan(card.x);
+  await page.reload();
+  await expect(heading).toBeInViewport();
+  await page.goto("/fi/toimarit/2024");
+  await expect(
+    page.getByRole("heading", { name: "Toimarit 2024" }),
+  ).toBeVisible();
+  await expect(contents).toHaveCount(0);
+  await expect(
+    page.locator("article [data-committee-list]").first(),
+  ).toBeVisible();
+
+  await page.goto("/fi/yhdenvertaisuus/haryt");
+  const direct = contents.getByRole("link", { name: /Tietokillan häirintä/ });
+  await direct.click();
+  const target = page.getByRole("heading", { name: /Tietokillan häirintä/ });
+  await expect(target).toBeInViewport();
+  const id = await target.getAttribute("id");
+  expect(id).toMatch(/^committee-card-2025-/);
+  await expect(page).toHaveURL(`/fi/yhdenvertaisuus/haryt#${id}`);
+});
+
 test("the invoice generator form renders", async ({ page }) => {
   await page.goto("/fi/laskugeneraattori");
   await expect(

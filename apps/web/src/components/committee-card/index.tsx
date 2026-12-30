@@ -41,7 +41,7 @@ function CommitteeMemberCard({
         width={photo?.width ? Math.trunc(photo.width) : undefined}
       />
       {isChair ? <GavelIcon className="absolute top-0 left-0 size-6" /> : null}
-      <p className="flex grow flex-col justify-center bg-gray-100 text-center text-balance">
+      <p className="flex grow flex-col justify-center bg-gray-100 text-center text-balance wrap-anywhere">
         <span className="font-medium">{name}</span>
         <span className="text-sm">
           {insertSoftHyphens(committeeMember.title)}
@@ -84,13 +84,16 @@ function CommitteeMemberCard({
 
 export function CommitteeCard({
   committee,
+  headingId,
   isTightLayout = false,
 }: {
   committee: Committee;
+  headingId: string | undefined;
   isTightLayout?: boolean;
 }): JSX.Element {
   return (
     <section
+      data-committee-list={!isTightLayout || undefined}
       className={cn(
         "not-prose relative my-6 flex overflow-hidden rounded-md border-2 border-gray-900 px-2 pt-11 font-mono shadow-solid md:my-8 md:px-4 lg:px-6",
         !isTightLayout && "md:-mx-8 lg:-mx-32 xl:-mx-48 2xl:-mx-64",
@@ -102,7 +105,12 @@ export function CommitteeCard({
             <span className="size-2 rounded-full border border-gray-900 bg-secondary-600 sm:size-3" />
             <span className="size-2 rounded-full border border-gray-900 bg-primary-600 sm:size-3" />
           </span>
-          <h2 className="self-center truncate font-medium">{committee.name}</h2>
+          <h2
+            id={headingId}
+            className="scroll-mt-40 self-center truncate font-medium xl:scroll-mt-24"
+          >
+            {committee.name}
+          </h2>
           <ChevronDownIcon className="size-6 transition-all group-open:rotate-180" />
         </summary>
         <ul className="my-6 grid w-full grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-2 md:grid-cols-[repeat(auto-fill,minmax(160px,1fr))] md:gap-4 lg:grid-cols-[repeat(auto-fill,minmax(160px,1fr))] lg:gap-6 xl:grid-cols-[repeat(auto-fill,minmax(180px,1fr))] xl:gap-8">
