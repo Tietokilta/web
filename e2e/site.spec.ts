@@ -293,12 +293,18 @@ test("the events page shows the event calendar and downloads the feed only when 
 test("wide committee grids fit four members and wrap long titles", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto("/fi/toimarit/2025");
   const members = page.locator(
     "section:has(#committee-2025-digitoimikunta) li",
   );
   await expect(members.nth(3)).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 720 });
+  const [first, second] = await members.evaluateAll((items) =>
+    items.slice(0, 2).map((item) => item.getBoundingClientRect().top),
+  );
+  expect(second).toBe(first);
+
+  await page.setViewportSize({ width: 1280, height: 720 });
   await page.evaluate(() => document.fonts.ready);
   const firstRow = await members.evaluateAll((items) => {
     const top = items[0].getBoundingClientRect().top;
