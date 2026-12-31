@@ -29,55 +29,45 @@ function CommitteeMemberCard({
   const name = committeeMember.name.replace(/-/g, "\u2011"); // use non-breaking hyphens
   const parseTG = (username: string) => username.replace("@", "");
   return (
-    <li className="relative flex flex-col border-2 border-gray-900">
+    <li className="relative row-span-3 grid grid-cols-1 grid-rows-subgrid gap-y-0 border-2 border-gray-900 bg-gray-100 text-center leading-tight text-balance wrap-anywhere">
       <Image
         alt={photo?.alt ?? ""}
         className={cn(
           "aspect-square h-auto max-h-48 w-full border-b-2 border-gray-900 object-center",
           photo?.url ? "object-cover" : "bg-gray-100 object-contain",
+          "col-start-1 row-start-1",
         )}
         height={photo?.height ? Math.trunc(photo.height) : undefined}
         src={photo?.url ?? TikLogo}
         width={photo?.width ? Math.trunc(photo.width) : undefined}
       />
       {isChair ? <GavelIcon className="absolute top-0 left-0 size-6" /> : null}
-      <p className="flex grow flex-col justify-center bg-gray-100 text-center text-balance wrap-anywhere">
-        <span className="font-medium">{name}</span>
-        <span className="text-sm">
-          {insertSoftHyphens(committeeMember.title)}
-        </span>
-        <span className="flex items-center justify-center space-x-2">
+      <span className="self-center px-1 pt-1 font-medium">{name}</span>
+      <span className="px-1 pb-1 text-sm">
+        {insertSoftHyphens(committeeMember.title)}
+      </span>
+      {committeeMember.email || committeeMember.telegramUsername ? (
+        <div className="col-start-1 row-start-1 m-1 flex place-self-end overflow-hidden rounded-md border-2 border-gray-900 bg-gray-100 *:grid *:size-9 *:place-items-center *:hover:bg-gray-200 *:focus-visible:outline-2 *:focus-visible:-outline-offset-2">
           {committeeMember.email ? (
-            <span className="m-1 text-sm">
-              <a
-                className="flex items-center gap-1"
-                href={`mailto:${committeeMember.email}`}
-              >
-                <span className="sr-only">
-                  {committeeMember.name} Email: {committeeMember.email}
-                </span>
-                <GmailIcon className="size-6 shrink-0" />
-              </a>
-            </span>
+            <a
+              aria-label={`${committeeMember.name} Email: ${committeeMember.email}`}
+              href={`mailto:${committeeMember.email}`}
+            >
+              <GmailIcon className="size-5" />
+            </a>
           ) : null}
           {committeeMember.telegramUsername ? (
-            <span className="m-1 text-sm">
-              <a
-                className="flex items-center gap-1"
-                href={`https://t.me/${parseTG(committeeMember.telegramUsername)}`}
-                rel="noopener noreferrer"
-                target="_blank"
-              >
-                <span className="sr-only">
-                  {committeeMember.name} Telegram:{" "}
-                  {parseTG(committeeMember.telegramUsername)}
-                </span>
-                <TelegramIcon className="size-6 shrink-0" />
-              </a>
-            </span>
+            <a
+              aria-label={`${committeeMember.name} Telegram: ${parseTG(committeeMember.telegramUsername)}`}
+              href={`https://t.me/${parseTG(committeeMember.telegramUsername)}`}
+              rel="noopener noreferrer"
+              target="_blank"
+            >
+              <TelegramIcon className="size-5" />
+            </a>
           ) : null}
-        </span>
-      </p>
+        </div>
+      ) : null}
     </li>
   );
 }
