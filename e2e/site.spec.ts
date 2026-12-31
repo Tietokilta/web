@@ -340,6 +340,15 @@ test("committee cards have direct links when contents are enabled", async ({
   expect(menu.x + menu.width).toBeLessThan(card.x);
   await page.reload();
   await expect(heading).toBeInViewport();
+
+  const committee = page.locator("section").filter({ has: heading });
+  const first = committee.getByRole("listitem").first();
+  await committee.locator("summary").focus();
+  for (const name of [/Email/, /Telegram/]) {
+    await page.keyboard.press("Tab");
+    await expect(first.getByRole("link", { name })).toBeFocused();
+  }
+
   await page.goto("/fi/toimarit/2024");
   await expect(
     page.getByRole("heading", { name: "Toimarit 2024" }),
