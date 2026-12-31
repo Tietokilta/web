@@ -30,17 +30,19 @@ function CommitteeMemberCard({
   const parseTG = (username: string) => username.replace("@", "");
   return (
     <li className="relative row-span-3 grid grid-cols-1 grid-rows-subgrid gap-y-0 border-2 border-gray-900 bg-gray-100 text-center leading-tight text-balance wrap-anywhere">
-      <Image
-        alt={photo?.alt ?? ""}
-        className={cn(
-          "aspect-square h-auto max-h-48 w-full border-b-2 border-gray-900 object-center",
-          photo?.url ? "object-cover" : "bg-gray-100 object-contain",
-          "col-start-1 row-start-1",
-        )}
-        height={photo?.height ? Math.trunc(photo.height) : undefined}
-        src={photo?.url ?? TikLogo}
-        width={photo?.width ? Math.trunc(photo.width) : undefined}
-      />
+      {/* Reserve the row before lazy portraits load so Firefox keeps the heading in place. */}
+      <div className="col-start-1 row-start-1 aspect-square max-h-48 w-full">
+        <Image
+          alt={photo?.alt ?? ""}
+          className={cn(
+            "h-full w-full border-b-2 border-gray-900 object-center",
+            photo?.url ? "object-cover" : "bg-gray-100 object-contain",
+          )}
+          height={photo?.height ? Math.trunc(photo.height) : undefined}
+          src={photo?.url ?? TikLogo}
+          width={photo?.width ? Math.trunc(photo.width) : undefined}
+        />
+      </div>
       {isChair ? <GavelIcon className="absolute top-0 left-0 size-6" /> : null}
       <span className="self-center px-1 pt-1 font-medium">{name}</span>
       <span className="px-1 pb-1 text-sm">
