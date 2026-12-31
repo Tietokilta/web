@@ -33,7 +33,7 @@ function CommitteeMemberCard({
       <Image
         alt={photo?.alt ?? ""}
         className={cn(
-          "h-48 w-full border-b-2 border-gray-900 object-center",
+          "aspect-square h-auto max-h-48 w-full border-b-2 border-gray-900 object-center",
           photo?.url ? "object-cover" : "bg-gray-100 object-contain",
         )}
         height={photo?.height ? Math.trunc(photo.height) : undefined}
@@ -113,7 +113,7 @@ export function CommitteeCard({
           </h2>
           <ChevronDownIcon className="size-6 transition-all group-open:rotate-180" />
         </summary>
-        <ul className="my-6 grid w-full grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-2 md:grid-cols-[repeat(auto-fill,minmax(160px,1fr))] md:gap-4 lg:grid-cols-[repeat(auto-fill,minmax(160px,1fr))] lg:gap-6 xl:grid-cols-[repeat(auto-fill,minmax(180px,1fr))] xl:gap-8">
+        <ul className="my-6 grid w-full grid-cols-[repeat(auto-fill,minmax(128px,1fr))] gap-2 min-[28rem]:grid-cols-[repeat(auto-fill,minmax(160px,1fr))] md:gap-4 lg:gap-6 xl:grid-cols-[repeat(auto-fill,minmax(180px,1fr))] xl:gap-8">
           {committee.committeeMembers.map(({ committeeMember }) => {
             if (!committeeMember) {
               // eslint-disable-next-line no-console -- For debugging
