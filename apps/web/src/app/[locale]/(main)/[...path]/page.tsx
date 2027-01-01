@@ -128,7 +128,7 @@ function Content({ content }: { content?: EditorState }) {
   if (!content) return null;
 
   return (
-    <article className="prose max-w-prose text-pretty hyphens-auto prose-headings:scroll-mt-40 xl:prose-headings:scroll-mt-24">
+    <article className="prose max-w-prose text-pretty hyphens-auto prose-headings:scroll-mt-40 lg:prose-headings:scroll-mt-24">
       <LexicalSerializer nodes={content.root.children} />
     </article>
   );
@@ -199,7 +199,7 @@ async function Page(props: Props) {
           </h1>
         </header>
 
-        <div className="relative m-auto flex max-w-full flex-col gap-8 p-4 md:p-6">
+        <div className="page-content">
           {page.tableOfContents !== "none" ? (
             <TableOfContents
               toc={await pageContents(
@@ -208,7 +208,11 @@ async function Page(props: Props) {
               )}
             />
           ) : null}
-          <Card className="max-w-prose">
+          <Card
+            id="page_content"
+            tabIndex={-1}
+            className="max-w-prose scroll-mt-24"
+          >
             <p>{page.description}</p>
           </Card>
           <Content content={content} />

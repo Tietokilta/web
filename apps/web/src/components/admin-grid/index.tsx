@@ -46,7 +46,7 @@ export function AdminGrid({ admin }: { admin: Admin }): JSX.Element {
           width={groupPhoto.width ?? 0}
         />
       ) : null}
-      <ul className="not-prose grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-2 md:-mx-8 md:gap-4 lg:-mx-32 lg:gap-6 xl:-mx-48 xl:grid-cols-[repeat(auto-fill,minmax(180px,1fr))] xl:gap-8 2xl:-mx-64">
+      <ul className="not-prose wide-block grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-2 md:gap-4 lg:gap-6 xl:grid-cols-[repeat(auto-fill,minmax(180px,1fr))] xl:gap-8">
         {admin.adminMembers.map(({ adminMember }) => (
           <AdminMemberCard
             adminMember={adminMember as AdminMember}

@@ -3,6 +3,7 @@
 import { ChevronDownIcon } from "@tietokilta/ui";
 import { useEffect, useRef, useState } from "react";
 import { cn, insertSoftHyphens, type TocItem } from "../../lib/utils";
+import { Sidebar } from "./sidebar";
 
 function HeadingList({
   toc,
@@ -40,29 +41,6 @@ function HeadingList({
         </li>
       ))}
     </ul>
-  );
-}
-
-function Desktop({
-  activeHeadingId,
-  toc,
-  className,
-}: {
-  activeHeadingId?: string;
-  toc: TocItem[];
-  className?: string;
-}) {
-  return (
-    <div
-      className={cn(
-        "absolute h-full -translate-x-[calc(100%+1.5rem)] font-mono",
-        className,
-      )}
-    >
-      <nav className="sticky top-32 max-h-[70dvh] w-64 overflow-y-auto rounded-md border-2 border-gray-900 scroll-shadows p-6 shadow-solid 2xl:w-72">
-        <HeadingList activeHeadingId={activeHeadingId} toc={toc} />
-      </nav>
-    </div>
   );
 }
 
@@ -171,14 +149,15 @@ export function TableOfContents({ toc }: { toc: TocItem[] }) {
 
   return (
     <>
-      <Desktop
+      <Sidebar
         activeHeadingId={activeHeadingId}
-        className="z-20 hidden xl:block"
-        toc={toc}
-      />
+        className="z-20 hidden lg:block"
+      >
+        <HeadingList activeHeadingId={activeHeadingId} toc={toc} />
+      </Sidebar>
       <Mobile
         activeHeadingId={activeHeadingId}
-        className="z-20 xl:hidden"
+        className="z-20 lg:hidden"
         toc={toc}
       />
     </>

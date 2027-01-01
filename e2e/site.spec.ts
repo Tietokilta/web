@@ -71,6 +71,78 @@ for (const url of [
   });
 }
 
+test("keyboard users can skip the contents on pages and newsletters", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  for (const [url, label] of [
+    ["/fi/kilta/saannot", "Ohita sisällysluettelo"],
+    ["/en/weekly-newsletters/csg-weekly-mail-192024", "Skip table of contents"],
+  ]) {
+    await page.goto(url);
+    const skip = page.getByRole("link", { name: label });
+    await skip.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#page_content")).toBeFocused();
+    await expect(page.locator("#page_content")).toBeInViewport();
+  }
+});
+
+test("the sidebar follows the article without moving a focused link", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await page.goto("/fi/kilta/eettinenohjesaanto");
+  const sidebar = page.getByRole("navigation", { name: "Tällä sivulla" });
+  const late = sidebar.getByRole("link", { name: /16 §/ });
+  await page.evaluate(() => document.fonts.ready);
+  await page
+    .getByRole("heading", { name: /16 §/ })
+    .evaluate((el) => el.scrollIntoView());
+  await expect(late).toBeInViewport();
+  await late.focus();
+  await page
+    .locator("main article h2")
+    .first()
+    .evaluate((el) => el.scrollIntoView());
+  await expect(late).toBeInViewport();
+  await late.blur();
+  await expect(sidebar.getByRole("link", { name: /1 Luku/ })).toBeInViewport();
+});
+
+test("short articles keep their width across the 1280px breakpoint", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1279, height: 720 });
+  await page.goto("/fi/kilta/hallituksenpoytakirjat");
+  await expect(
+    page.getByRole("navigation", { name: "Tällä sivulla" }),
+  ).toBeVisible();
+  const article = page.locator("main article");
+  await page.evaluate(() => document.fonts.ready);
+  const width = await article.evaluate((el) => getComputedStyle(el).width);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect(article).toHaveCSS("width", width);
+});
+
+test("the contents sidebar fits beside the article at 1024px", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1023, height: 720 });
+  await page.goto("/en/guild/rules");
+  await expect(page.locator("main aside nav")).toBeHidden();
+  await page.setViewportSize({ width: 1024, height: 720 });
+  await expect(page.locator("main summary")).toBeHidden();
+  const sidebar = page.getByRole("navigation", { name: "On this page" });
+  await expect(sidebar).toBeVisible();
+  const menu = await sidebar.boundingBox();
+  const article = await page.locator("main article").boundingBox();
+  if (!menu || !article) throw new Error("Missing sidebar or article");
+  expect(menu.x).toBeGreaterThanOrEqual(0);
+  expect(menu.x + menu.width).toBeLessThan(article.x);
+  expect(article.x + article.width).toBeLessThanOrEqual(1024);
+});
+
 test("desktop navigation opens a seeded page and browser back works", async ({
   page,
 }) => {
@@ -290,7 +362,7 @@ test("the events page shows the event calendar and downloads the feed only when 
   expect(feedRequests).toEqual([]);
 });
 
-test("wide committee grids fit four members and wrap long titles", async ({
+test("committee grids fit beside the sidebar and wrap long titles", async ({
   page,
 }) => {
   await page.goto("/fi/toimarit/2025");
@@ -306,19 +378,33 @@ test("wide committee grids fit four members and wrap long titles", async ({
 
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.evaluate(() => document.fonts.ready);
-  const firstRow = await members.evaluateAll((items) => {
-    const top = items[0].getBoundingClientRect().top;
-    return items.filter((item) => item.getBoundingClientRect().top === top)
-      .length;
-  });
-  expect(firstRow).toBe(4);
-  const overflow = await page
-    .locator("main article section li")
-    .evaluateAll(
-      (items) =>
-        items.filter((item) => item.scrollWidth > item.clientWidth).length,
-    );
-  expect(overflow).toBe(0);
+  for (const [width, columns] of [
+    [1024, 4],
+    [1280, 4],
+    [1536, 5],
+  ]) {
+    await page.setViewportSize({ width, height: 720 });
+    const sidebar = await page.locator("main aside nav").boundingBox();
+    const card = await page
+      .locator("section:has(#committee-2025-digitoimikunta)")
+      .boundingBox();
+    if (!sidebar || !card) throw new Error("Missing sidebar or committee card");
+    expect(sidebar.x + sidebar.width).toBeLessThan(card.x);
+    expect(card.x + card.width).toBeLessThanOrEqual(width);
+    const firstRow = await members.evaluateAll((items) => {
+      const top = items[0].getBoundingClientRect().top;
+      return items.filter((item) => item.getBoundingClientRect().top === top)
+        .length;
+    });
+    expect(firstRow).toBe(columns);
+    const overflow = await page
+      .locator("main article section li")
+      .evaluateAll(
+        (items) =>
+          items.filter((item) => item.scrollWidth > item.clientWidth).length,
+      );
+    expect(overflow).toBe(0);
+  }
 });
 
 test("committee cards have direct links when contents are enabled", async ({
@@ -332,12 +418,6 @@ test("committee cards have direct links when contents are enabled", async ({
   await expect(page).toHaveURL(/#committee-2025-digitoimikunta$/);
   const heading = page.getByRole("heading", { name: "Digitoimikunta" });
   await expect(heading).toBeInViewport();
-  const menu = await contents.boundingBox();
-  const card = await page
-    .locator("section:has(#committee-2025-digitoimikunta)")
-    .boundingBox();
-  if (!menu || !card) throw new Error("Missing sidebar or committee card");
-  expect(menu.x + menu.width).toBeLessThan(card.x);
   await page.reload();
   await expect(heading).toBeInViewport();
 
@@ -355,7 +435,7 @@ test("committee cards have direct links when contents are enabled", async ({
   ).toBeVisible();
   await expect(contents).toHaveCount(0);
   await expect(
-    page.locator("article [data-committee-list]").first(),
+    page.locator('article h2[id^="committee-2024-"]').first(),
   ).toBeVisible();
 
   await page.goto("/fi/yhdenvertaisuus/haryt");
