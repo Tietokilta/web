@@ -148,6 +148,10 @@ export default buildConfig({
   },
   db: mongooseAdapter({
     url: env.PAYLOAD_MONGO_CONNECTION_STRING,
+    // Payload validates array rows in parallel, which MongoDB rejects at the start
+    // of a transaction, so creating e.g. a board fails with "invalid selections".
+    // Remove once https://github.com/payloadcms/payload/issues/18679 is fixed.
+    transactionOptions: false,
   }),
   editor: lexicalEditor({
     features: ({ defaultFeatures }) => [
