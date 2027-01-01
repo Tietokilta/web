@@ -16,6 +16,15 @@
   &:has(> aside) {
     @apply lg:w-[calc(65ch+38rem)] lg:pl-[19rem];
 
+    /* Above 96rem, shift the grid and sidebar left by up to half the 24rem extension. */
+    &:has(.committee-grid) {
+      --grid-shift: clamp(-12rem, 48rem - 50vw, 0px);
+
+      > aside {
+        margin-left: var(--grid-shift);
+      }
+    }
+
     /* Expand wide blocks away from the sidebar. */
     .wide-block {
       @apply lg:mx-0 xl:-mr-56 2xl:-mr-64;
@@ -23,6 +32,7 @@
       &.committee-grid {
         /* On laptops leave 19rem for navigation and 2.5rem at the right. */
         @apply lg:max-xl:w-[min(55rem,100vw-21.5rem-2*var(--safe-x))] 2xl:-mr-96;
+        left: var(--grid-shift);
       }
     }
   }
