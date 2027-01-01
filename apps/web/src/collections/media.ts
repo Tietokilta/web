@@ -32,6 +32,15 @@ export const Media = {
   },
   fields: [
     {
+      name: "uploadSizeGuard",
+      type: "ui",
+      admin: {
+        components: {
+          Field: "/src/fields/upload-size-guard#UploadSizeGuard",
+        },
+      },
+    },
+    {
       name: "alt",
       label: "Alt Text",
       localized: true,
