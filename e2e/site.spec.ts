@@ -1531,3 +1531,45 @@ test("admin login offers Google sign-in and a generic error", async ({
   await link.click();
   await expect(page).toHaveURL(/\/admin$/);
 });
+
+test("media upload rejects files over 20 MB and accepts valid images", async ({
+  page,
+}) => {
+  await page.context().addCookies([
+    {
+      name: "payload-token",
+      value: process.env.E2E_ADMIN_TOKEN!,
+      url: process.env.E2E_BASE_URL!,
+    },
+  ]);
+  await page.goto("/admin/collections/media/create?locale=fi");
+
+  const fileInput = page.locator('input[type="file"]');
+  const alert = page.getByRole("alert").filter({ hasText: "max 20 MB" });
+
+  // Retry until the form hydrates and attaches the file change handler.
+  await expect(async () => {
+    await fileInput.setInputFiles({
+      name: "oversized.png",
+      mimeType: "image/png",
+      buffer: Buffer.alloc(20 * 1024 * 1024 + 1),
+    });
+    await expect(alert).toContainText("oversized.png is 20.1 MB (max 20 MB).", {
+      timeout: 1000,
+    });
+  }).toPass();
+
+  await fileInput.setInputFiles({
+    name: "valid-upload.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+      "base64",
+    ),
+  });
+  await expect(alert).toHaveCount(0);
+
+  await page.locator("#field-alt").fill("Valid upload");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Media successfully created.")).toBeVisible();
+});

@@ -22,6 +22,15 @@ export const Documents = {
   },
   fields: [
     {
+      name: "uploadSizeGuard",
+      type: "ui",
+      admin: {
+        components: {
+          Field: "/src/fields/upload-size-guard#UploadSizeGuard",
+        },
+      },
+    },
+    {
       name: "title",
       type: "text",
     },
