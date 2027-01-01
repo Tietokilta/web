@@ -164,14 +164,14 @@ export function LinkList({
       <Separator className="my-2" />
       <footer className="mb-8 pt-4">
         {footerSponsors.map((sponsorRow) => (
-          <ul className="space-y-4" key={sponsorRow.id}>
+          <div className="space-y-4" key={sponsorRow.id}>
             <h2 className="text-center">{sponsorRow.title}</h2>
             <PartnerLogos
               statuses={sponsorRow.types ?? ["mainPartner"]}
               size="medium"
               type="mobileRow"
             />
-          </ul>
+          </div>
         ))}
       </footer>
     </div>
